@@ -1,0 +1,91 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              27.732,
+              42.429
+            ],
+            [
+              27.733,
+              42.433
+            ],
+            [
+              27.738,
+              42.434
+            ],
+            [
+              27.741,
+              42.432
+            ],
+            [
+              27.739,
+              42.429
+            ],
+            [
+              27.732,
+              42.429
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "name": "Example meadow A",
+        "label": [
+          42.431,
+          27.736
+        ],
+        "ha": 18.0,
+        "status": "mapped"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              27.762,
+              42.451
+            ],
+            [
+              27.763,
+              42.455
+            ],
+            [
+              27.768,
+              42.456
+            ],
+            [
+              27.771,
+              42.454
+            ],
+            [
+              27.769,
+              42.451
+            ],
+            [
+              27.762,
+              42.451
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "name": "Example meadow B",
+        "label": [
+          42.453,
+          27.766
+        ],
+        "ha": 14,
+        "status": "mapped"
+      }
+    }
+  ]
+}

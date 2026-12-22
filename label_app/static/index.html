@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seagrass Hunt</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --bg:#0b1d2a; --panel:#12293a; --ink:#e8f1f7; --muted:#8fb0c4; --accent:#2ad4a0; --warn:#ff7a2f; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:15px/1.35 system-ui, Segoe UI, sans-serif; }
+  #app { display:grid; grid-template-rows:auto 1fr; grid-template-columns:1fr 290px; height:100%; }
+  header { grid-column:1 / 3; display:flex; align-items:center; gap:18px; padding:10px 16px; background:var(--panel); border-bottom:1px solid #1f3b50; }
+  #instr { flex:1; min-width:0; }
+  #instr h1 { margin:0; font-size:26px; letter-spacing:.3px; }
+  #instr .sub { color:var(--muted); font-size:14px; margin-top:2px; }
+  .chip { background:#0d2231; border:1px solid #24465d; border-radius:10px; padding:6px 10px; text-align:center; min-width:74px; }
+  .chip b { display:block; font-size:20px; }
+  .chip span { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
+  #prog { width:220px; }
+  #bar { height:10px; background:#0d2231; border-radius:6px; overflow:hidden; border:1px solid #24465d; }
+  #bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#2ad4a0,#7cf2c9); transition:width .4s; }
+  #progtxt { font-size:13px; color:var(--muted); margin-top:4px; text-align:center; }
+  #map { grid-column:1; grid-row:2; background:#061019; }
+  aside { grid-column:2; grid-row:2; background:var(--panel); padding:12px; overflow:auto; border-left:1px solid #1f3b50; }
+  aside h3 { margin:14px 0 6px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; }
+  button { font:inherit; color:var(--ink); background:#1b3a50; border:1px solid #2b5470; border-radius:8px; padding:8px 10px; cursor:pointer; }
+  button:hover { background:#24506d; }
+  button.on { background:#2ad4a0; color:#062016; border-color:#2ad4a0; font-weight:600; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; }
+  .row > button { flex:1; }
+  kbd { font-size:11px; opacity:.7; border:1px solid currentColor; border-radius:3px; padding:0 3px; margin-left:4px; }
+  #verdicts button { display:block; width:100%; font-size:18px; padding:14px; margin-bottom:8px; font-weight:600; }
+  #verdicts .v-seagrass.on { background:#3cff3c; border-color:#3cff3c; }
+  #verdicts .v-not_seagrass.on { background:#ff2846; border-color:#ff2846; color:#fff; }
+  #verdicts .v-unsure.on { background:#c8c8c8; border-color:#c8c8c8; }
+  #submit { width:100%; font-size:20px; padding:14px; margin-top:12px; background:var(--accent); color:#062016; font-weight:700; border:none; }
+  #submit:disabled { opacity:.45; cursor:not-allowed; }
+  #skip { width:100%; margin-top:8px; }
+  label.tog { display:flex; align-items:center; gap:8px; margin:5px 0; cursor:pointer; }
+  input[type=range] { width:100%; }
+  .muted { color:var(--muted); font-size:12px; }
+  .help { font-size:12px; color:var(--muted); line-height:1.6; }
+  .leaflet-container { cursor:crosshair; }
+  .pan .leaflet-container, .leaflet-container.pan { cursor:grab; }
+  .px { image-rendering:pixelated; image-rendering:crisp-edges; }
+  #modal { position:fixed; inset:0; background:rgba(3,10,16,.85); display:flex; align-items:center; justify-content:center; z-index:2000; }
+  #modal .box { background:var(--panel); padding:28px; border-radius:14px; width:380px; border:1px solid #2b5470; }
+  #modal input { width:100%; font-size:20px; padding:10px; border-radius:8px; border:1px solid #2b5470; background:#0d2231; color:var(--ink); margin:12px 0; }
+  #toast { position:fixed; left:50%; top:90px; transform:translateX(-50%); background:#2ad4a0; color:#062016; font-weight:700; padding:10px 18px; border-radius:10px; z-index:1500; opacity:0; transition:opacity .3s; pointer-events:none; font-size:18px; }
+  #toast.err { background:#ff4d4d; color:#fff; }
+  #celebrate { position:fixed; inset:0; pointer-events:none; z-index:1600; overflow:hidden; }
+  .conf { position:absolute; width:10px; height:14px; top:-20px; animation:fall 2.2s ease-in forwards; }
+  @keyframes fall { to { transform:translateY(110vh) rotate(720deg); opacity:.8; } }
+  #big { position:fixed; left:50%; top:40%; transform:translate(-50%,-50%) scale(.5); font-size:56px; font-weight:800; color:#fff; text-shadow:0 4px 20px #000; z-index:1700; opacity:0; transition:all .4s; pointer-events:none; }
+  #big.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #pts { color:var(--accent); }
+  .lb { font-size:12px; color:var(--muted); }
+  .lb div { display:flex; justify-content:space-between; }
+  #tl { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); z-index:1000; background:rgba(9,25,37,.92);
+        border:1px solid #2b5470; border-radius:12px; padding:8px 12px; width:min(620px, 90%); display:flex; flex-direction:column; gap:6px; }
+  #tl .top { display:flex; align-items:center; gap:8px; }
+  #tl button { padding:4px 12px; font-size:16px; }
+  #tl-label { flex:1; text-align:center; font-weight:600; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #tl-label small { color:var(--muted); font-weight:400; }
+  #tl-ticks { position:relative; height:12px; font-size:10px; color:var(--muted); }
+  #tl-ticks span { position:absolute; transform:translateX(-50%); }
+  #done { position:absolute; inset:0; display:none; align-items:center; justify-content:center; font-size:32px; z-index:900; background:rgba(6,16,25,.8); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div id="instr"><h1 id="title">Loading…</h1><div class="sub" id="subtitle"></div></div>
+    <div class="chip"><b id="pts">0</b><span>points</span></div>
+    <div class="chip"><b id="streak">0</b><span>streak</span></div>
+    <div id="prog"><div id="bar"><i></i></div><div id="progtxt">– / – tasks</div></div>
+    <div class="chip" style="cursor:pointer" id="nickchip" title="change nickname"><b id="nick" style="font-size:15px">?</b><span>player</span></div>
+  </header>
+  <div id="map"><div id="done">All tasks done. Thank you!</div>
+    <div id="tl">
+      <div class="top"><button id="tl-prev" title="older (←)">◀</button><div id="tl-label">–</div>
+        <button id="tl-play" title="play / pause (A)">▶</button><button id="tl-next" title="newer (→)">▶|</button></div>
+      <input type="range" id="tl-range" min="0" max="0" value="0">
+      <div id="tl-ticks"></div>
+    </div></div>
+  <aside>
+    <div id="verdicts" style="display:none">
+      <h3>Verdict</h3>
+      <button class="v-seagrass" data-v="seagrass">Seagrass<kbd>1</kbd></button>
+      <button class="v-not_seagrass" data-v="not_seagrass">Not seagrass<kbd>2</kbd></button>
+      <button class="v-unsure" data-v="unsure">Unsure<kbd>3</kbd></button>
+      <div class="muted">Optional: fix the shape with the brush / eraser.</div>
+    </div>
+    <h3>Tools</h3>
+    <div class="row">
+      <button id="t-brush" class="on">Brush<kbd>B</kbd></button>
+      <button id="t-eraser">Eraser<kbd>E</kbd></button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button data-size="1">S</button><button data-size="3" class="on">M</button><button data-size="7">L</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="undo">Undo<kbd>Z</kbd></button><button id="clear">Clear</button>
+    </div>
+    <button id="submit">Submit<kbd>Enter</kbd></button>
+    <button id="skip">Skip<kbd>S</kbd></button>
+
+    <h3>Layers</h3>
+    <div class="row">
+      <button id="bg-s2" class="on">Sentinel-2</button><button id="bg-esri">Hi-res (Esri)</button>
+    </div>
+    <label class="tog"><input type="checkbox" id="l-pred" checked> Model prediction <kbd>P</kbd></label>
+    <input type="range" id="op-pred" min="0" max="100" value="55">
+    <label class="tog"><input type="checkbox" id="l-mead" checked> Mapped meadows <kbd>M</kbd></label>
+    <label class="tog"><input type="checkbox" id="l-cand" checked> Candidate outline <kbd>C</kbd></label>
+    <label class="tog"><input type="checkbox" id="l-paint" checked> My paint</label>
+
+    <h3>Keys</h3>
+    <div class="help">Paint: left-drag · Pan: right-drag or hold Space · Zoom: wheel<br>
+      V toggle background · [ ] brush size · Ctrl+Z undo<br>
+      Dates: ← / → step, Ctrl+wheel (or Shift+wheel) on map or wheel over the timeline, A play/pause, Home = default image</div>
+    <h3>Task</h3>
+    <div class="muted" id="taskinfo"></div>
+    <h3>Leaderboard</h3>
+    <div class="lb" id="lb"></div>
+  </aside>
+</div>
+<div id="modal" style="display:none"><div class="box">
+  <h2 style="margin:0">Seagrass Hunt</h2>
+  <div class="muted">Help the model learn what is (and is not) seagrass on the Black Sea coast.</div>
+  <input id="nickin" maxlength="40" placeholder="Your nickname" autofocus>
+  <button id="nickgo" style="width:100%;font-size:18px;background:#2ad4a0;color:#062016;border:none">Start labelling</button>
+</div></div>
+<div id="toast"></div><div id="celebrate"></div><div id="big"></div>
+
+<script>
+"use strict";
+const COLORS = { sand:[255,120,0], seagrass:[60,255,60], rock:[190,90,255], not_seagrass:[255,40,70], unsure:[200,200,200], pending:[255,0,220] };
+const TEXT = {
+  sand: ["Paint the SAND you see", "Bright, plain seabed inside the cyan predicted strip. Only what you are sure of. Nothing? Press Enter."],
+  candidate: ["Is the outlined patch seagrass?", "1 Seagrass · 2 Not seagrass · 3 Unsure. Fix the shape with the brush if needed, then Enter."],
+  seagrass: ["Paint any SEAGRASS you see", "Dark green/brown patches with soft edges in clear shallow water. Nothing? Press Enter."],
+  rock: ["Paint ROCK", "Dark, blocky seabed, often next to cliffs and headlands. Nothing? Press Enter."],
+};
+const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const $ = id => document.getElementById(id);
+
+let nick = ls.get("sg_nick", "");
+let streak = ls.get("sg_streak", 0);
+let task = null, mask = null, W = 0, Hh = 0, verdict = null, undoStack = [], tStart = 0;
+let tool = "brush", size = 3, bgMode = ls.get("sg_bg", "s2"), panning = false, painting = false, last = null;
+let sessionSkips = [];
+const imgCache = {};
+const timelines = {};
+let timeline = [], tIdx = 0, playT = null;
+const lru = new Map();   // timeline images: keep only a few decoded full-area images in memory
+function loadLru(url) {
+  if (lru.has(url)) { const p = lru.get(url); lru.delete(url); lru.set(url, p); return p; }
+  const p = new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  lru.set(url, p);
+  while (lru.size > 10) lru.delete(lru.keys().next().value);
+  return p;
+}
+
+// ---------- map ----------
+const map = L.map("map", { zoomControl: true, dragging: false, boxZoom: false, doubleClickZoom: false,
+                            minZoom: 12, maxZoom: 20, zoomSnap: 0.25, attributionControl: true });
+for (const [name, z] of [["bg", 250], ["pred", 410], ["mead", 420], ["paint", 430], ["cur", 440], ["cand", 450]]) {
+  map.createPane(name).style.zIndex = z;
+}
+map.getPane("bg").style.pointerEvents = "none";
+const esri = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  { maxZoom: 20, maxNativeZoom: 19, attribution: "Imagery © Esri, Maxar, Earthstar Geographics" });
+
+const CanvasOverlay = L.ImageOverlay.extend({
+  _initImage: function () {
+    const c = this._image = this._url;
+    L.DomUtil.addClass(c, "leaflet-image-layer");
+    L.DomUtil.addClass(c, "px");
+    if (this._zoomAnimated) L.DomUtil.addClass(c, "leaflet-zoom-animated");
+    c.onselectstart = L.Util.falseFn; c.onmousemove = L.Util.falseFn;
+  }
+});
+let layers = {};
+function mkCanvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+
+function loadImg(url) {
+  if (!imgCache[url]) imgCache[url] = new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  return imgCache[url];
+}
+
+// ---------- api ----------
+async function api(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+function uid() { return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6); }
+
+async function flushOutbox() {
+  const box = ls.get("sg_outbox", []);
+  if (!box.length) return;
+  const left = [];
+  for (const b of box) { try { await api("/api/submit", b); } catch (e) { if (String(e.message).startsWith("HTTP") || e instanceof TypeError) left.push(b); } }
+  ls.set("sg_outbox", left);
+}
+
+// ---------- tasks ----------
+async function nextTask() {
+  let j;
+  try { await flushOutbox(); j = await api("/api/next", { nickname: nick, exclude: sessionSkips }); }
+  catch (e) { toast("Server unreachable – retrying…", true); setTimeout(nextTask, 3000); return; }
+  showStats(j.stats);
+  if (!j.task) {
+    if (sessionSkips.length) { sessionSkips = []; return nextTask(); }
+    $("done").style.display = "flex"; $("title").textContent = "All done!"; return;
+  }
+  await setTask(j.task);
+}
+
+async function setTask(t) {
+  task = t; verdict = null; undoStack = []; tStart = Date.now();
+  const [r0, c0, h, w] = t.view; Hh = h; W = w;
+  mask = new Uint8Array(h * w);
+  if (t.prefill) for (const [r, c, n] of t.prefill) for (let k = 0; k < n; k++) mask[(r - r0) * w + (c - c0 + k)] = 1;
+  const base = "/data/" + t.area + "/";
+  const [rgb, pred, mead] = await Promise.all([loadImg(base + "rgb.png"), loadImg(base + "pred.png"), loadImg(base + "meadows.png")]);
+  for (const k in layers) map.removeLayer(layers[k]);
+  layers = {};
+  const b = L.latLngBounds(t.view_bounds), tb = L.latLngBounds(t.bounds);
+
+  const bg = mkCanvas(w, h); bg.getContext("2d").drawImage(rgb, c0, r0, w, h, 0, 0, w, h);
+  layers.bg = new CanvasOverlay(bg, b, { pane: "bg" });
+  const prevId = timeline[tIdx] && timeline[tIdx].id;
+  timeline = await loadTimeline(t.area);
+  const keep = timeline.findIndex(it => it.id === prevId);
+  buildTicks();
+  showImage(keep > 0 ? keep : 0);
+
+  // prediction: light fill + solid edge
+  const pc = mkCanvas(w, h), px = pc.getContext("2d"); px.drawImage(pred, c0, r0, w, h, 0, 0, w, h);
+  const pd = px.getImageData(0, 0, w, h), on = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) on[i] = pd.data[i * 4 + 3] > 0 ? 1 : 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, o = i * 4;
+    if (!on[i]) { pd.data[o + 3] = 0; continue; }
+    const edge = (x > 0 && !on[i - 1]) || (x < w - 1 && !on[i + 1]) || (y > 0 && !on[i - w]) || (y < h - 1 && !on[i + w]);
+    pd.data[o] = 0; pd.data[o + 1] = 229; pd.data[o + 2] = 255; pd.data[o + 3] = edge ? 255 : 70;
+  }
+  px.putImageData(pd, 0, 0);
+  layers.pred = new CanvasOverlay(pc, b, { pane: "pred", opacity: $("op-pred").value / 100 });
+
+  const mc = mkCanvas(w, h); mc.getContext("2d").drawImage(mead, c0, r0, w, h, 0, 0, w, h);
+  layers.mead = new CanvasOverlay(mc, b, { pane: "mead" });
+
+  layers.paint = new CanvasOverlay(mkCanvas(w, h), b, { pane: "paint" });
+  layers.cur = new CanvasOverlay(mkCanvas(w, h), b, { pane: "cur" });
+  layers.frame = L.rectangle(tb, { pane: "cand", color: "#fff", weight: 1, dashArray: "4 4", fill: false, interactive: false });
+  if (t.geometry) layers.cand = L.geoJSON(t.geometry, { pane: "cand", interactive: false,
+    style: { color: "#ff00dc", weight: 2.5, dashArray: "6 4", fill: false } });
+  if (t.point) {
+    const [pr, pcol] = t.point;
+    const vb = t.view_bounds;
+    const lat = vb[1][0] - (pr - r0 + 0.5) / h * (vb[1][0] - vb[0][0]);
+    const lng = vb[0][1] + (pcol - c0 + 0.5) / w * (vb[1][1] - vb[0][1]);
+    layers.pt = L.circleMarker([lat, lng], { pane: "cand", radius: 14, color: "#fff", weight: 1.5, fill: false, dashArray: "3 3", interactive: false });
+  }
+  applyLayers();
+  map.setMaxBounds(b.pad(0.5));
+  map.fitBounds(b, { padding: [4, 4] });
+  renderPaint();
+
+  const [h1, sub] = TEXT[t.type];
+  $("title").textContent = h1; $("subtitle").textContent = sub;
+  $("verdicts").style.display = t.type === "candidate" ? "" : "none";
+  document.querySelectorAll("#verdicts button").forEach(x => x.classList.remove("on"));
+  $("taskinfo").textContent = `${t.area} · ${t.id}` + (t.area_ha ? ` · ${t.area_ha.toFixed(1)} ha, p=${(t.mean_prob || 0).toFixed(2)}` : "");
+  updateSubmit();
+}
+
+function applyLayers() {
+  if (!task) return;
+  const want = { bg: bgMode === "s2", pred: $("l-pred").checked, mead: $("l-mead").checked, cand: $("l-cand").checked,
+                 pt: $("l-cand").checked, paint: $("l-paint").checked, cur: true, frame: true };
+  for (const k in layers) { const on = want[k]; if (on && !map.hasLayer(layers[k])) layers[k].addTo(map); if (!on && map.hasLayer(layers[k])) map.removeLayer(layers[k]); }
+  if (bgMode === "esri" && !map.hasLayer(esri)) esri.addTo(map);
+  if (bgMode !== "esri" && map.hasLayer(esri)) map.removeLayer(esri);
+  $("bg-s2").classList.toggle("on", bgMode === "s2"); $("bg-esri").classList.toggle("on", bgMode === "esri");
+  if (layers.pred) layers.pred.setOpacity($("op-pred").value / 100);
+}
+
+async function loadTimeline(area) {
+  if (timelines[area]) return timelines[area];
+  let items = [];
+  try { const r = await fetch(`/data/${area}/images.json`); if (r.ok) items = await r.json(); } catch (e) {}
+  return timelines[area] = [{ id: "all", kind: "median", label: "2017–2020 summer median (default)", url: `/data/${area}/rgb.png` },
+    ...items.map(it => ({ ...it, url: `/data/${area}/img/${it.id}.jpg` }))];
+}
+function buildTicks() {
+  const n = timeline.length, rg = $("tl-range");
+  rg.max = Math.max(0, n - 1);
+  let html = "", lastY = null;
+  timeline.forEach((it, i) => { if (it.year && it.year !== lastY) { lastY = it.year;
+    html += `<span style="left:${n > 1 ? (8 + 84 * i / (n - 1)) : 50}%">${it.year}</span>`; } });
+  $("tl-ticks").innerHTML = html;
+}
+async function showImage(i) {
+  if (!task || !timeline.length) return;
+  i = Math.max(0, Math.min(timeline.length - 1, i));
+  tIdx = i;
+  const it = timeline[i];
+  $("tl-range").value = i;
+  $("tl-label").innerHTML = it.kind === "date"
+    ? `${esc(it.label)} <small>· ${Math.round(100 * (it.clear || 0))}% clear water · ${i}/${timeline.length - 1}</small>`
+    : `${esc(it.label)} <small>· ${i}/${timeline.length - 1}</small>`;
+  if (bgMode !== "s2") { bgMode = "s2"; applyLayers(); }
+  let img;
+  try { img = await loadLru(it.url); } catch (e) { toast("image failed to load", true); return; }
+  if (tIdx !== i || !layers.bg) return;
+  const [r0, c0, h, w] = task.view, ctx = layers.bg._url.getContext("2d");
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, c0, r0, w, h, 0, 0, w, h);
+  for (const d of [1, -1, 2]) if (timeline[i + d]) loadLru(timeline[i + d].url);   // preload neighbours
+}
+function step(d) { stopPlay(); showImage(tIdx + d); }
+function stopPlay() { if (playT) { clearInterval(playT); playT = null; $("tl-play").textContent = "▶"; } }
+function togglePlay() {
+  if (playT) return stopPlay();
+  $("tl-play").textContent = "❚❚";
+  playT = setInterval(() => showImage(tIdx + 1 >= timeline.length ? 0 : tIdx + 1), 700);
+}
+
+function paintClass() {
+  if (task.type === "candidate") return verdict || "pending";
+  return task.type;
+}
+function renderPaint() {
+  const c = layers.paint._url, ctx = c.getContext("2d"), im = ctx.createImageData(W, Hh);
+  const col = COLORS[paintClass()];
+  for (let i = 0; i < mask.length; i++) if (mask[i]) { const o = i * 4; im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; im.data[o + 3] = 150; }
+  ctx.putImageData(im, 0, 0);
+  updateSubmit();
+}
+function countMask() { let n = 0; for (let i = 0; i < mask.length; i++) n += mask[i]; return n; }
+function updateSubmit() {
+  if (!task) return;
+  const n = countMask(), s = $("submit");
+  if (task.type === "candidate") { s.disabled = !verdict; s.firstChild.textContent = verdict ? "Submit " : "Pick a verdict "; }
+  else { s.disabled = false; s.firstChild.textContent = n ? `Submit (${n} px) ` : "Nothing here ✓ "; }
+}
+
+// ---------- painting ----------
+function gridPos(ev) {
+  const rect = layers.paint._url.getBoundingClientRect();
+  return [(ev.clientY - rect.top) / rect.height * Hh, (ev.clientX - rect.left) / rect.width * W];
+}
+function stamp(fr, fc) {
+  const rad = (size - 1) / 2, r = Math.floor(fr), c = Math.floor(fc), v = tool === "brush" ? 1 : 0;
+  for (let dr = -Math.ceil(rad); dr <= Math.ceil(rad); dr++) for (let dc = -Math.ceil(rad); dc <= Math.ceil(rad); dc++) {
+    if (dr * dr + dc * dc > rad * rad + 0.5) continue;
+    const rr = r + dr, cc = c + dc;
+    if (rr >= 0 && rr < Hh && cc >= 0 && cc < W) mask[rr * W + cc] = v;
+  }
+}
+function strokeTo(p) {
+  if (last) {
+    const d = Math.hypot(p[0] - last[0], p[1] - last[1]), n = Math.max(1, Math.ceil(d / 0.5));
+    for (let k = 1; k <= n; k++) stamp(last[0] + (p[0] - last[0]) * k / n, last[1] + (p[1] - last[1]) * k / n);
+  } else stamp(p[0], p[1]);
+  last = p;
+}
+function drawCursor(p) {
+  const c = layers.cur && layers.cur._url; if (!c) return;
+  const ctx = c.getContext("2d"); ctx.clearRect(0, 0, W, Hh);
+  if (!p) return;
+  const rad = (size - 1) / 2, r = Math.floor(p[0]), cc = Math.floor(p[1]);
+  ctx.fillStyle = tool === "brush" ? "rgba(255,255,255,.55)" : "rgba(255,60,60,.55)";
+  for (let dr = -Math.ceil(rad); dr <= Math.ceil(rad); dr++) for (let dc = -Math.ceil(rad); dc <= Math.ceil(rad); dc++)
+    if (dr * dr + dc * dc <= rad * rad + 0.5) ctx.fillRect(cc + dc, r + dr, 1, 1);
+}
+const mc = map.getContainer();
+let panFrom = null;
+const capture = e => { try { mc.setPointerCapture(e.pointerId); } catch (_) {} };
+mc.addEventListener("contextmenu", e => e.preventDefault());
+mc.addEventListener("pointerdown", e => {
+  if (!task || e.target.closest(".leaflet-control") || e.target.closest("#tl")) return;
+  if (e.button === 2 || (e.button === 0 && panning)) { panFrom = [e.clientX, e.clientY]; capture(e); return; }
+  if (e.button !== 0 || !$("l-paint").checked) return;
+  undoStack.push(mask.slice()); if (undoStack.length > 50) undoStack.shift();
+  painting = true; last = null; capture(e);
+  strokeTo(gridPos(e)); renderPaint();
+});
+mc.addEventListener("pointermove", e => {
+  if (!task) return;
+  if (panFrom) { map.panBy([panFrom[0] - e.clientX, panFrom[1] - e.clientY], { animate: false }); panFrom = [e.clientX, e.clientY]; return; }
+  const p = gridPos(e);
+  if (painting) { strokeTo(p); renderPaint(); }
+  drawCursor(panning ? null : p);
+});
+const endStroke = () => { painting = false; last = null; panFrom = null; };
+mc.addEventListener("pointerup", endStroke); mc.addEventListener("pointercancel", endStroke);
+mc.addEventListener("pointerleave", () => drawCursor(null));
+
+function undo() { if (undoStack.length) { mask = undoStack.pop(); renderPaint(); } }
+function clearMask() { undoStack.push(mask.slice()); mask.fill(0); renderPaint(); }
+function setTool(t) { tool = t; $("t-brush").classList.toggle("on", t === "brush"); $("t-eraser").classList.toggle("on", t === "eraser"); }
+function setSize(s) { size = s; document.querySelectorAll("[data-size]").forEach(b => b.classList.toggle("on", +b.dataset.size === s)); }
+function setVerdict(v) {
+  if (!task || task.type !== "candidate") return;
+  verdict = v; document.querySelectorAll("#verdicts button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  renderPaint();
+}
+
+// ---------- submit / skip ----------
+let busy = false;
+async function submit() {
+  if (!task || busy) return;
+  if (task.type === "candidate" && !verdict) { toast("Pick a verdict first (1/2/3)", true); return; }
+  const [r0, c0] = task.view, pixels = [];
+  for (let i = 0; i < mask.length; i++) if (mask[i]) pixels.push([r0 + Math.floor(i / W), c0 + (i % W)]);
+  const body = { submission_id: uid(), task_id: task.id, nickname: nick, pixels, basemap: bgMode,
+                 class: task.type === "candidate" ? verdict : task.type, verdict: task.type === "candidate" ? verdict : null,
+                 duration_s: Math.round((Date.now() - tStart) / 1000) };
+  busy = true;
+  try {
+    const j = await api("/api/submit", body);
+    streak++; ls.set("sg_streak", streak);
+    toast("+" + (j.points || 0));
+    showStats(j.stats);
+    if (j.stats && j.stats.submitted && j.stats.submitted % 25 === 0) celebrate(j.stats.submitted);
+  } catch (e) {
+    if (e instanceof TypeError) { const box = ls.get("sg_outbox", []); box.push(body); ls.set("sg_outbox", box); toast("Saved offline, will retry", true); }
+    else { toast("Not saved: " + e.message, true); busy = false; return; }
+  }
+  busy = false;
+  nextTask();
+}
+async function skip() {
+  if (!task || busy) return;
+  sessionSkips.push(task.id); streak = 0; ls.set("sg_streak", streak);
+  api("/api/skip", { task_id: task.id, nickname: nick }).catch(() => {});
+  nextTask();
+}
+
+function showStats(s) {
+  if (!s) return;
+  $("bar").firstElementChild.style.width = (100 * s.done / Math.max(1, s.total)) + "%";
+  $("progtxt").textContent = `${s.done} / ${s.total} tasks`;
+  if (s.points != null) $("pts").textContent = s.points;
+  $("streak").textContent = streak;
+  $("lb").innerHTML = (s.leaderboard || []).map(([n, p, c]) => `<div><span>${esc(n)}</span><span>${p} pts · ${c}</span></div>`).join("");
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch])); }
+let toastT;
+function toast(msg, err) { const t = $("toast"); t.textContent = msg; t.className = err ? "err" : ""; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, 1200); }
+function celebrate(n) {
+  const box = $("celebrate"), cols = ["#2ad4a0", "#ffd400", "#ff5ca8", "#4db8ff", "#ff7a2f"];
+  for (let i = 0; i < 120; i++) {
+    const d = document.createElement("div"); d.className = "conf";
+    d.style.left = Math.random() * 100 + "vw"; d.style.background = cols[i % cols.length];
+    d.style.animationDelay = Math.random() * 0.6 + "s"; d.style.animationDuration = 1.6 + Math.random() * 1.4 + "s";
+    box.appendChild(d); setTimeout(() => d.remove(), 3500);
+  }
+  const big = $("big"); big.textContent = `🌱 ${n} tasks! 🌱`; big.classList.add("show"); setTimeout(() => big.classList.remove("show"), 1800);
+}
+
+// ---------- UI wiring ----------
+$("t-brush").onclick = () => setTool("brush"); $("t-eraser").onclick = () => setTool("eraser");
+document.querySelectorAll("[data-size]").forEach(b => b.onclick = () => setSize(+b.dataset.size));
+document.querySelectorAll("#verdicts button").forEach(b => b.onclick = () => setVerdict(b.dataset.v));
+$("undo").onclick = undo; $("clear").onclick = clearMask; $("submit").onclick = submit; $("skip").onclick = skip;
+$("tl-prev").onclick = () => step(-1); $("tl-next").onclick = () => step(1); $("tl-play").onclick = togglePlay;
+$("tl-range").oninput = e => { stopPlay(); showImage(+e.target.value); };
+L.DomEvent.disableClickPropagation($("tl")); L.DomEvent.disableScrollPropagation($("tl"));
+$("tl").addEventListener("wheel", e => { e.preventDefault(); step(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+map.getContainer().addEventListener("wheel", e => {
+  if (!e.shiftKey && !e.ctrlKey && !e.metaKey) return;   // Ctrl/Shift+wheel = dates (also blocks browser zoom)
+  e.preventDefault(); e.stopPropagation(); step((e.deltaY || e.deltaX) > 0 ? 1 : -1);
+}, { capture: true, passive: false });
+$("bg-s2").onclick = () => { bgMode = "s2"; ls.set("sg_bg", bgMode); applyLayers(); };
+$("bg-esri").onclick = () => { bgMode = "esri"; ls.set("sg_bg", bgMode); applyLayers(); };
+for (const id of ["l-pred", "l-mead", "l-cand", "l-paint"]) $(id).onchange = applyLayers;
+$("op-pred").oninput = applyLayers;
+document.querySelectorAll("button").forEach(b => b.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") e.preventDefault(); }));
+
+document.addEventListener("keydown", e => {
+  if ($("modal").style.display !== "none" || e.target.tagName === "INPUT" && e.target.type !== "checkbox" && e.target.type !== "range") return;
+  const k = e.key.toLowerCase();
+  if (e.target.type === "range" && k.startsWith("arrow")) return;   // slider handles its own arrows
+  if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); undo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const tog = id => { $(id).checked = !$(id).checked; applyLayers(); };
+  switch (k) {
+    case "1": setVerdict("seagrass"); break;
+    case "2": setVerdict("not_seagrass"); break;
+    case "3": setVerdict("unsure"); break;
+    case "b": setTool("brush"); break;
+    case "e": setTool("eraser"); break;
+    case "z": undo(); break;
+    case "enter": e.preventDefault(); submit(); break;
+    case "s": skip(); break;
+    case "arrowleft": e.preventDefault(); step(-1); break;
+    case "arrowright": e.preventDefault(); step(1); break;
+    case "home": e.preventDefault(); step(-tIdx); break;
+    case "a": togglePlay(); break;
+    case "v": bgMode = bgMode === "s2" ? "esri" : "s2"; ls.set("sg_bg", bgMode); applyLayers(); break;
+    case "p": tog("l-pred"); break;
+    case "m": tog("l-mead"); break;
+    case "c": tog("l-cand"); break;
+    case "[": setSize(size === 7 ? 3 : 1); break;
+    case "]": setSize(size === 1 ? 3 : 7); break;
+    case " ": e.preventDefault(); if (!panning) { panning = true; mc.classList.add("pan"); drawCursor(null); } break;
+  }
+});
+document.addEventListener("keyup", e => { if (e.key === " ") { panning = false; mc.classList.remove("pan"); } });
+
+function askNick() {
+  $("modal").style.display = "flex"; $("nickin").value = nick; $("nickin").focus();
+}
+function startWithNick() {
+  const v = $("nickin").value.trim(); if (!v) return;
+  nick = v.slice(0, 40); ls.set("sg_nick", nick); $("nick").textContent = nick; $("modal").style.display = "none";
+  if (!task) nextTask(); else fetch("/api/stats?nickname=" + encodeURIComponent(nick)).then(r => r.json()).then(showStats);
+}
+$("nickgo").onclick = startWithNick;
+$("nickin").addEventListener("keydown", e => { if (e.key === "Enter") startWithNick(); });
+$("nickchip").onclick = askNick;
+
+if (!nick) askNick(); else { $("nick").textContent = nick; nextTask(); }
+</script>
+</body>
+</html>

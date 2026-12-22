@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../">
+<title>Black Sea Seagrass · Health</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>document.write(`<script src="tiles/steps.js?${Date.now()}"><\/script>`)</script>  <!-- never a cached steps.js after a rebuild -->
+<style>
+:root{--panel:rgba(255,255,255,.94);--fg:#1c2230;--muted:#5d6678;--line:#dde1e8;--sg:#2fdc5a}
+@media (prefers-color-scheme: dark){:root{--panel:rgba(26,31,40,.94);--fg:#e5e9f0;--muted:#97a1b2;--line:#2c3341}}
+html,body{margin:0;height:100%;background:#0d1b2a}
+body{font:14px/1.4 system-ui,"Segoe UI",sans-serif;color:var(--fg)}
+#map{position:absolute;inset:0;background:#0d1b2a}
+#menu{position:absolute;left:12px;top:12px;z-index:1002;width:40px;height:40px;padding:0;border-radius:10px;
+  background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.35);display:grid;place-content:center;gap:4px}
+#menu i{display:block;width:18px;height:2px;border-radius:1px;background:var(--fg);transition:transform .2s,opacity .2s}
+body.open #menu{box-shadow:none}
+body.open #menu i:nth-child(1){transform:translateY(6px) rotate(45deg)}
+body.open #menu i:nth-child(2){opacity:0}
+body.open #menu i:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+#panel{position:absolute;left:0;top:0;bottom:0;z-index:1001;width:min(300px,85vw);box-sizing:border-box;overflow-y:auto;
+  background:var(--panel);border-right:1px solid var(--line);box-shadow:4px 0 24px rgba(0,0,0,.35);padding:16px 18px;
+  transform:translateX(-105%);transition:transform .22s ease;visibility:hidden}
+body.open #panel{transform:none;visibility:visible}
+#panel h1{font-size:16px;margin:0 0 18px 52px;line-height:40px;margin-top:-4px}
+#panel h2{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:20px 0 8px}
+#mrow{display:flex;align-items:center;gap:8px}
+#dlabel{flex:1;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;text-align:center}
+button{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:2px 10px;cursor:pointer;font:inherit}
+#layers{display:flex;flex-direction:column;gap:10px}
+#layers .leg{font-size:14px;color:var(--fg)}
+#imgmode{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:4px}
+#imgmode button{flex:1;border:0;border-radius:0;padding:6px 0}
+#imgmode button[aria-checked=true]{background:var(--sg);color:#0b2414;font-weight:600}
+#layers small{display:block;color:var(--muted);font-size:12px;margin-left:24px;margin-top:-6px}
+input[type=range]{width:100%;margin:8px 0 0}
+.leg{color:var(--muted);font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer}
+.city{color:#f2f4f7;font:600 12px system-ui,"Segoe UI",sans-serif;white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000,0 0 6px #000}
+.city.big{font-size:15px}
+.city i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #000;margin-right:4px;vertical-align:middle}
+.country{color:rgba(230,235,245,.55);font:600 13px system-ui,sans-serif;letter-spacing:.35em;white-space:nowrap}
+.sw{width:12px;height:12px;border-radius:3px;background:var(--sg);opacity:.8;display:inline-block}
+.sw.rock{background:#d9a066}
+.sw.land{background:#8f9a6a}
+#info{color:var(--muted);font-size:12px;display:flex;justify-content:space-between;margin-top:4px;font-variant-numeric:tabular-nums}
+.sw.health{background:#fff;border-radius:50%;box-shadow:inset 0 0 0 3px #3ecf6e}
+.sw.restore{background:#b388ff}
+#card{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+#card[hidden]{display:none}
+#card .ch{display:flex;align-items:baseline;gap:8px}
+#card .ch b{font-size:15px}
+#card .ch button{margin-left:auto;border:0;padding:0 4px;font-size:18px;line-height:1;color:var(--muted)}
+#card .tag{color:var(--muted);font-size:12px}
+#card .score{display:flex;align-items:baseline;gap:8px;margin:10px 0 6px}
+#card .score b{font-size:26px;font-variant-numeric:tabular-nums}
+#card .score small{color:var(--muted);font-size:12px}
+#card ul{list-style:none;margin:6px 0;padding:0}
+#card li{font-size:13px;padding:2px 0 2px 16px;position:relative}
+#card li::before{content:'';position:absolute;left:2px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--c,#7d8794)}
+#card p{margin:6px 0;font-size:13px}
+#card .mute{color:var(--muted)}
+#card .act{color:var(--fg);font-weight:500}
+.lv-g{--c:#3ecf6e;color:#3ecf6e} .lv-a{--c:#f2b134;color:#f2b134} .lv-r{--c:#e5534b;color:#e5534b} .lv-n{--c:#7d8794;color:#7d8794}
+#card li.lv-g,#card li.lv-a,#card li.lv-r,#card li.lv-n{color:var(--fg)}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<button id="menu" title="Menu (M)" aria-label="Menu" aria-expanded="false" aria-controls="panel"><i></i><i></i><i></i></button>
+<aside id="panel">
+  <h1>Black Sea seagrass</h1>
+  <h2>Month</h2>
+  <div id="mrow"><button id="prev" title="Left arrow">◀</button><span id="dlabel"></span><button id="next" title="Right arrow">▶</button></div>
+  <input type="range" id="dslider" min="0" value="0">
+  <div id="info"><span id="dinfo"></span></div>
+  <h2>Layers</h2>
+  <div id="layers">
+    <label class="leg" title="Shortcut: S"><input type="checkbox" id="showSg" checked><span class="sw"></span>Seagrass</label>
+    <label class="leg" title="Shortcut: L"><input type="checkbox" id="showLand" checked><span class="sw land"></span>Land</label>
+    <label class="leg" title="Seabed rock from the official EU habitat map (EUSeaMap 2025), Burgas, Nesebar and Sozopol only. Shortcut: R"><input type="checkbox" id="showRocks"><span class="sw rock"></span>Rocks</label>
+    <label class="leg" title="Weekly health check of the known meadows and candidate sites (light, temperature, oxygen, plankton). Shortcut: H"><input type="checkbox" id="showHealth" checked><span class="sw health"></span>Health</label>
+    <label class="leg" title="Places the model mapped as seagrass in 2017-2020 that are gone in 2023-2025, scored for replanting. Shortcut: P"><input type="checkbox" id="showRestore"><span class="sw restore"></span>Restore</label>
+    <div id="imgmode" role="radiogroup" aria-label="Image" title="Shortcut: F">
+      <button id="modeNormal" role="radio" aria-checked="true">Normal</button><button id="modeFiltered" role="radio" aria-checked="false">Model view</button></div>
+  </div>
+  <div id="card" hidden></div>
+</aside>
+<script>
+// Satellite map of the coast (yearly cloud-free mosaic) with the model's monthly seagrass on top (tiles from scripts/build_tiles.py);
+// optional: our cleaned monthly view of the shallow sea. Zoomed out, seagrass patches are dots.
+const T = window.TILES, $ = id => document.getElementById(id);
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const DOT_ZOOM = 11.5;
+const MERGE_PX = 22;        // dots closer than this on screen merge into one
+const HOVER_ZOOM = 9.5;     // below this zoom, dots show no tooltip
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtMonth = m => `${MON[+m.slice(5) - 1]} ${m.slice(0, 4)}`;
+
+// the map is one narrow rectangle around the coast (Rezovo - Durankulak); outside it is plain background
+const COAST = L.latLngBounds([41.95, 27.30], [43.80, 28.75]);
+const map = L.map('map', {preferCanvas: true, zoomSnap: 0.25, zoomControl: false, maxBounds: COAST.pad(0.05), maxBoundsViscosity: 0.9}).fitBounds(T.bounds);
+// can't zoom out further than the whole rectangle fitting the window
+const fitMin = () => map.setMinZoom(map.getBoundsZoom(COAST, false));
+fitMin(); map.on('resize', fitMin);
+L.control.zoom({position: 'topright'}).addTo(map);
+L.control.scale({imperial: false}).addTo(map);
+window.map = map;                    // handy for debugging from the console
+map.createPane('sea').style.zIndex = 300;
+map.createPane('mask').style.zIndex = 410; map.getPane('mask').style.pointerEvents = 'none';
+map.createPane('rocks').style.zIndex = 415;
+map.createPane('restore').style.zIndex = 418;
+map.createPane('health').style.zIndex = 430;
+map.createPane('sg').style.zIndex = 420;
+map.createPane('names').style.zIndex = 450; map.getPane('names').style.pointerEvents = 'none';
+
+// crisp rectangle edge: four plain rectangles around COAST painted in the background colour
+const OUT = COAST.pad(2), maskOpts = {pane: 'mask', stroke: false, fillColor: '#0d1b2a', fillOpacity: 1, interactive: false};
+[[[OUT.getSouth(), OUT.getWest()], [COAST.getSouth(), OUT.getEast()]], [[COAST.getNorth(), OUT.getWest()], [OUT.getNorth(), OUT.getEast()]],
+ [[COAST.getSouth(), OUT.getWest()], [COAST.getNorth(), COAST.getWest()]], [[COAST.getSouth(), COAST.getEast()], [COAST.getNorth(), OUT.getEast()]]]
+  .forEach(b => L.rectangle(b, maskOpts).addTo(map));
+// map edge: a thin frame around the rectangle
+L.rectangle(COAST, {pane: 'mask', color: '#9fb3cc', weight: 2, opacity: .8, fill: false, interactive: false}).addTo(map);
+// satellite map: EOX Sentinel-2 cloudless yearly mosaics, the year follows the slider; only inside COAST.
+// The 2016-2019 mosaics are much blurrier when zoomed in, so years before 2020 use the 2020 one.
+const baseYear = y => Math.max(2020, Math.min(2024, y));
+const baseUrl = y => `base/${baseYear(y) == 2016 ? 's2cloudless' : 's2cloudless-' + baseYear(y)}_3857/{z}/{y}/{x}.jpg`;   // scripts/serve.py: cached EOX tiles
+// tiles load only for what is on screen (plus a 1-tile margin); they refresh while zooming so detail sharpens at once
+const LAZY = {keepBuffer: 1};
+const baseOpts = {...LAZY, maxZoom: 19, maxNativeZoom: 15, bounds: COAST, pane: 'tilePane',
+  attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (modified Copernicus Sentinel data) · our layers: Copernicus Sentinel-2 L2A'};
+// image: Normal = the satellite map only; Filtered = our cleaned images of this month on top of it in the shallow sea
+let ground = true;          // Land switch: off hides the satellite map and paints the land in the coast boxes over
+let clean = false;
+const drawBase = () => swap('base', baseUrl(+T.months[cur].month.slice(0, 4)), baseOpts, ground);
+// Normal: the month's real Sentinel-2 photo as delivered; Model view: the same photo as the model gets it (only the
+// pixels it may use, brightened; everything it ignores black). One date each, never blended (scripts/build_raw_tiles.py).
+// Outside the coast boxes: the yearly satellite map.
+const seaUrl = (m, on) => `tiles/${on ? 'model' : 'raw'}/${m}/{z}/{x}/{y}.webp?${T.built || 0}`;
+const drawClean = () => swap('sea', seaUrl(T.months[cur].month, clean), monthOpts('sea', SEA_ZMAX), true);
+const showClean = on => { clean = on; $('modeNormal').setAttribute('aria-checked', !on); $('modeFiltered').setAttribute('aria-checked', on);
+  drawClean(); prefetchSoon(); };
+$('modeNormal').onclick = () => showClean(false);
+$('modeFiltered').onclick = () => showClean(true);
+
+// names (always on): the Turkish border (hand-drawn, approximate) and the main coastal towns
+const CITIES = [['Varna', 43.204, 27.910, 1], ['Burgas', 42.504, 27.462, 1], ['Durankulak', 43.690, 28.531], ['Shabla', 43.539, 28.535],
+  ['Kavarna', 43.433, 28.339], ['Balchik', 43.408, 28.163], ['Obzor', 42.818, 27.880], ['Nesebar', 42.659, 27.736],
+  ['Pomorie', 42.556, 27.640], ['Sozopol', 42.418, 27.696], ['Primorsko', 42.268, 27.758], ['Tsarevo', 42.170, 27.851], ['Ahtopol', 42.098, 27.940]];
+const BORDERS = [[[41.983, 28.032], [41.972, 27.96], [41.99, 27.87], [42.02, 27.80], [42.06, 27.70], [42.08, 27.60], [42.03, 27.50], [41.99, 27.40]]];
+const COUNTRIES = [['BULGARIA', 42.95, 27.55], ['TURKEY', 41.93, 27.75], ['BLACK SEA', 42.95, 28.30]];
+const names = L.layerGroup([
+  ...BORDERS.map(b => L.polyline(b, {pane: 'names', color: '#e8ecf2', weight: 1.5, opacity: .7, dashArray: '6 5', interactive: false})),
+  ...COUNTRIES.map(([t, la, lo]) => L.marker([la, lo], {pane: 'names', interactive: false,
+    icon: L.divIcon({className: 'country', html: t, iconSize: null, iconAnchor: [t.length * 7, 8]})})),
+  ...CITIES.map(([t, la, lo, big]) => L.marker([la, lo], {pane: 'names', interactive: false,
+    icon: L.divIcon({className: 'city' + (big ? ' big' : ''), html: `<i></i>${t}`, iconSize: null, iconAnchor: [4, 8]})}))]);
+names.addTo(map);
+
+// month layers; a new month's tiles replace the old ones only once loaded (no flicker)
+const tileOpts = {...LAZY, minNativeZoom: T.zmin, maxNativeZoom: T.zmax, maxZoom: 19, bounds: L.latLngBounds(T.bounds).pad(0.02), errorTileUrl: BLANK};
+// zoomed out the month layers use tiles one zoom level coarser, drawn twice as big: a quarter of the requests,
+// so changing the month is quick; from LOW_ZOOM on they switch to full detail
+const LOW_ZOOM = 12;
+const low = () => map.getZoom() < LOW_ZOOM;
+const detail = () => low() ? -1 : 0;
+const SEA_ZMAX = 14;        // Normal / Model view: zoom 14 = the satellite's full 10 m detail (made on demand by serve.py)
+const monthOpts = (pane, zmax = T.zmax) => low() ? {...tileOpts, pane, tileSize: 512, zoomOffset: -1, minNativeZoom: T.zmin + 1, maxNativeZoom: T.zmax + 1}
+                                : {...tileOpts, pane, maxNativeZoom: zmax};
+// per kind at most two layers: the one on screen (fully loaded) and the one loading. Scrubbing the slider drops
+// half-loaded months straight away (their tile requests are cancelled) instead of stacking them up.
+const layers = {base: [], sea: [], sg: []};
+function swap(kind, url, opts, show) {
+  const all = layers[kind], top = all[all.length - 1];
+  if (!show) { all.forEach(l => map.removeLayer(l)); layers[kind] = []; return; }
+  const key = url + '|' + (opts.tileSize || 256);
+  if (top && top._key === key) return;
+  const shown = [...all].reverse().find(l => l._ready);
+  all.forEach(l => { if (l !== shown) map.removeLayer(l); });
+  const ly = L.tileLayer(url, opts).addTo(map); ly._key = key;
+  layers[kind] = shown ? [shown, ly] : [ly];
+  ly.once('load', () => { ly._ready = true;
+    if (layers[kind][layers[kind].length - 1] === ly) { layers[kind].forEach(l => { if (l !== ly) map.removeLayer(l); }); layers[kind] = [ly]; } });
+}
+
+// seagrass: tiles when zoomed in, dots (one per patch, sized by area) when zoomed out
+let sgOn = true, cur = 0;
+const dots = L.layerGroup().addTo(map);
+// a month's dots: in steps.js (plain file server) or fetched per month from scripts/serve.py (tiles/dots/<month>.json)
+const dotCache = {};
+const monthDots = i => { const m = T.months[i]; if (!m) return Promise.resolve([]);
+  if (m.dots) return Promise.resolve(m.dots);
+  return dotCache[m.month] ||= fetch(`tiles/dots/${m.month}.json?${T.built || 0}`).then(r => r.json())
+    .catch(() => { delete dotCache[m.month]; return []; }); };
+async function drawSg() {
+  const i = cur, m = T.months[i].month, zoomedIn = map.getZoom() >= DOT_ZOOM;
+  swap('sg', `tiles/${T.sg || 'sg'}/${m}/{z}/{x}/{y}.png?${T.built || 0}`, monthOpts('sg'), sgOn && zoomedIn);
+  if (!sgOn || zoomedIn) return dots.clearLayers();
+  const list = await monthDots(i);
+  if (i !== cur || !sgOn || map.getZoom() >= DOT_ZOOM) return;   // the month or zoom changed while loading
+  dots.clearLayers();
+  // merge dots that overlap on screen: greedy, biggest first; merged dot sits at the area-weighted centre
+  const z = map.getZoom(), groups = [];
+  [...list].sort((a, b) => b[2] - a[2]).forEach(([lat, lon, ha]) => {
+    const p = map.project([lat, lon], z);
+    const g = groups.find(g => g.p.distanceTo(p) < MERGE_PX);
+    if (!g) return groups.push({p, lat: lat * ha, lon: lon * ha, ha, n: 1});
+    g.lat += lat * ha; g.lon += lon * ha; g.ha += ha; g.n++;
+  });
+  groups.forEach(g => {
+    const ll = [g.lat / g.ha, g.lon / g.ha];
+    const c = L.circleMarker(ll, {pane: 'sg', radius: Math.max(3, Math.min(14, 1.3 * Math.sqrt(g.ha))), color: '#0b3d1a', weight: 1,
+      fillColor: '#2fdc5a', fillOpacity: .9}).on('click', () => map.flyTo(ll, g.n > 1 ? Math.min(z + 2, 14) : 14)).addTo(dots);
+    if (z >= HOVER_ZOOM) c.bindTooltip(g.n > 1 ? `${g.n} patches · ${g.ha.toFixed(1)} ha seagrass` : `${g.ha.toFixed(1)} ha seagrass`);
+  });
+}
+// land mask tiles (scripts/build_land_tiles.py): the coast boxes' land in the background colour
+const landMask = L.tileLayer(`tiles/land/{z}/{x}/{y}.png?${T.built || 0}`, {...tileOpts, pane: 'mask'});
+const showLand = on => { ground = on; $('showLand').checked = on; on ? map.removeLayer(landMask) : landMask.addTo(map); drawBase(); };
+$('showLand').onchange = e => showLand(e.target.checked);
+// rocks: official EU habitat map (scripts/build_rock_layer.py -> rocks.js), loaded the first time it is switched on
+let rocks = null;
+function showRocks(on) {
+  $('showRocks').checked = on;
+  if (!on) { if (rocks) map.removeLayer(rocks); return; }
+  if (rocks) return rocks.addTo(map);
+  const sc = document.createElement('script'); sc.src = `rocks.js?${T.built || 0}`;
+  sc.onload = () => { rocks = L.geoJSON(window.ROCKS, {pane: 'rocks', style: {color: '#d9a066', weight: 1, opacity: .9, fillColor: '#d9a066', fillOpacity: .35}})
+    .bindTooltip('Rock (EUSeaMap 2025)', {sticky: true}); if ($('showRocks').checked) rocks.addTo(map); };
+  document.head.appendChild(sc);
+}
+$('showRocks').onchange = e => showRocks(e.target.checked);
+const showSg = on => { sgOn = on; $('showSg').checked = on; drawSg(); };
+$('showSg').onchange = e => showSg(e.target.checked);
+map.on('zoomend', () => { drawSg(); drawClean(); });   // swap() keeps the layer unless the detail level changed
+
+// months
+$('dslider').max = T.months.length - 1;
+function setMonth(i) {
+  cur = Math.max(0, Math.min(T.months.length - 1, i));
+  const m = T.months[cur];
+  $('dslider').value = cur; $('dlabel').textContent = fmtMonth(m.month);
+  $('dinfo').textContent = `${cur + 1} / ${T.months.length} months`;
+  if (typeof stopPrefetch == 'function') stopPrefetch();
+  clearTimeout(setMonth.t); setMonth.t = setTimeout(() => { drawBase(); drawClean(); drawSg(); prefetchSoon(); }, 60);
+}
+
+// preload the previous and next month's tiles for what is on screen, so stepping the slider shows them at once
+// (tiles are cached by the browser for a year; the layers then load them from cache)
+// a queue worked off a few at a time: the browser opens only ~6 connections per server, so preloads must leave room
+// for what is on screen and for clicks (e.g. loading the rocks layer)
+const PRE_PARALLEL = 3;
+let pre = [], preQ = [];
+const stopPrefetch = () => { preQ = []; pre.forEach(im => { im.onload = im.onerror = null; im.src = ''; }); pre = []; };
+function preNext() {
+  const u = preQ.shift(); if (!u) return;
+  const im = new Image(); pre.push(im);
+  im.onload = im.onerror = () => { pre = pre.filter(x => x !== im); preNext(); };
+  im.src = u;
+}
+function tileUrls(tpl, zMin, zMax, off = 0) {
+  const z = Math.max(zMin, Math.min(zMax, Math.round(map.getZoom()) + off)), b = map.getBounds().pad(0.1);
+  const p0 = map.project(b.getNorthWest(), z).divideBy(256).floor(), p1 = map.project(b.getSouthEast(), z).divideBy(256).floor();
+  const out = [];
+  for (let x = p0.x; x <= p1.x; x++) for (let y = p0.y; y <= p1.y; y++) out.push(L.Util.template(tpl, {z, x, y}));
+  return out;
+}
+function prefetch() {
+  stopPrefetch();
+  // zoomed out (coarse tiles, ~10 per month) up to 40 months each way, zoomed in 1; nearest months first
+  const reach = low() ? 40 : 1, off = detail(), urls = [], y0 = baseYear(+T.months[cur].month.slice(0, 4));
+  for (let k = 1; k <= reach; k++) for (const i of [cur + k, cur - k]) {
+    const m = T.months[i]; if (!m) continue;
+    monthDots(i);
+    if (sgOn && map.getZoom() >= DOT_ZOOM) urls.push(...tileUrls(`tiles/${T.sg || 'sg'}/${m.month}/{z}/{x}/{y}.png?${T.built || 0}`, T.zmin, T.zmax, off));
+    urls.push(...tileUrls(seaUrl(m.month, clean), T.zmin, low() ? T.zmax : SEA_ZMAX, off));
+    const y = +m.month.slice(0, 4);
+    if (ground && k == 1 && baseYear(y) != y0) urls.push(...tileUrls(baseUrl(y), 0, 15));
+  }
+  preQ = urls.slice(0, 800);                            // cap for huge screens
+  for (let k = 0; k < PRE_PARALLEL; k++) preNext();
+}
+const prefetchSoon = () => { clearTimeout(prefetchSoon.t); prefetchSoon.t = setTimeout(prefetch, 700); };   // after the visible tiles
+map.on('moveend', prefetchSoon);
+map.on('movestart zoomstart', () => { clearTimeout(prefetchSoon.t); stopPrefetch(); });
+$('dslider').oninput = e => setMonth(+e.target.value);
+$('prev').onclick = () => setMonth(cur - 1);
+$('next').onclick = () => setMonth(cur + 1);
+const setMenu = on => { document.body.classList.toggle('open', on); $('menu').setAttribute('aria-expanded', on); };
+$('menu').onclick = () => setMenu(!document.body.classList.contains('open'));
+document.addEventListener('keydown', e => { if (e.key == 'm' || e.key == 'M') setMenu(!document.body.classList.contains('open'));
+  if (e.key == 'Escape') setMenu(false); });
+document.addEventListener('keydown', e => { if (e.target.type == 'range') return;
+  if (e.key == 'ArrowLeft') setMonth(cur - 1); if (e.key == 'ArrowRight') setMonth(cur + 1);
+  if (e.key == 's' || e.key == 'S') showSg(!sgOn); if (e.key == 'l' || e.key == 'L') showLand(!ground);
+  if (e.key == 'r' || e.key == 'R') showRocks(!$('showRocks').checked);
+  if (e.key == 'f' || e.key == 'F') showClean(!clean); });
+
+showClean(false);
+const start = T.months.findIndex(m => m.month == '2018-08');
+setMonth(start >= 0 ? start : T.months.length - 1);
+</script>
+<script src="combined/health/sites.js"></script>
+<script src="combined/health/health_snapshot.js"></script>
+<script src="combined/health/pressures.js"></script>
+<script src="combined/health/trends.js"></script>
+<script src="combined/health.js"></script>
+<script>
+// ---------- combined app: meadow health (health-monitoring branch engine, combined/health.js) and restoration
+// candidates (scripts/build_restore.py -> combined/restore.js: seagrass in 2017-2020, gone in 2023-2025)
+const HC = {g: '#3ecf6e', a: '#f2b134', r: '#e5534b', n: '#7d8794'};
+const LV = {p: 'g', w: 'a', m: 'r'};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const fmtD = d => `${+d.slice(8)} ${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+const curMonth = () => T.months[cur].month;
+let healthOn = true, restoreOn = false, picked = null;
+
+// health: one dot per monitored site (white ring), coloured by this month's health check; grey = no check this month
+const healthLayer = L.layerGroup().addTo(map);
+function drawHealth() {
+  healthLayer.clearLayers(); if (!healthOn) return;
+  const m = curMonth();
+  for (const s of HEALTH.SITES) {
+    const r = HEALTH.evalMonth(s, m), st = r ? r.e.st : 'n';
+    L.circleMarker([s.lat, s.lon], {pane: 'health', radius: s.kind === 'meadow' ? 6 : 5, color: '#fff', weight: 2,
+      dashArray: s.kind === 'meadow' ? null : '2 2', fillColor: HC[st], fillOpacity: 1})
+      .bindTooltip(s.name).on('click', () => pick({kind: 'site', id: s.id})).addTo(healthLayer);
+  }
+}
+const showHealth = on => { healthOn = on; $('showHealth').checked = on; drawHealth(); };
+$('showHealth').onchange = e => showHealth(e.target.checked);
+
+// restoration: former seagrass patches; outline = replanting verdict (green good, amber possible, red not recommended)
+const INFO = {};
+function patchInfo(f) {
+  const pr = f.properties;
+  if (!INFO[pr.id]) { const nb = HEALTH.nearest(pr.lat, pr.lon); INFO[pr.id] = {f, pr, nb, su: nb ? HEALTH.suitability(nb.site, pr.substrate || null) : null}; }
+  return INFO[pr.id];
+}
+let restoreLayer = null;
+function drawRestore() {
+  if (restoreLayer) map.removeLayer(restoreLayer); restoreLayer = null;
+  if (!restoreOn || !window.RESTORE) return;
+  const zoomedIn = map.getZoom() >= DOT_ZOOM;
+  restoreLayer = L.layerGroup(window.RESTORE.features.map(f => {
+    const i = patchInfo(f), col = i.su ? HC[i.su.lvl] : HC.n, pr = f.properties;
+    const ly = zoomedIn ? L.geoJSON(f, {pane: 'restore', style: {color: col, weight: 2, fillColor: '#b388ff', fillOpacity: .45}})
+      : L.circleMarker([pr.lat, pr.lon], {pane: 'restore', radius: Math.max(3, Math.min(10, 2 * Math.sqrt(pr.ha))), color: col, weight: 2, fillColor: '#b388ff', fillOpacity: .85});
+    return ly.on('click', () => pick({kind: 'patch', id: pr.id}));
+  })).addTo(map);
+}
+function showRestore(on) {
+  restoreOn = on; $('showRestore').checked = on;
+  if (!on || window.RESTORE) return drawRestore();
+  const sc = document.createElement('script'); sc.src = `combined/restore.js?${Date.now()}`;
+  sc.onload = drawRestore;
+  sc.onerror = () => { $('card').hidden = false; $('card').innerHTML = '<p class="mute">Restoration data is not built yet (scripts/build_restore.py).</p>'; setMenu(true); };
+  document.head.appendChild(sc);
+}
+$('showRestore').onchange = e => showRestore(e.target.checked);
+map.on('zoomend', drawRestore);
+
+// the card: one small block in the panel for the clicked site or patch
+function siteCard(s) {
+  const m = curMonth(), r = HEALTH.evalMonth(s, m);
+  let h = `<div class="ch"><b>${esc(s.name)}</b><span class="tag">${s.kind === 'meadow' ? 'Known meadow' : 'Candidate'} · ${s.depth} m</span><button id="cardx" aria-label="Close">×</button></div>`;
+  if (r && r.e.st !== 'n') {
+    h += `<div class="score"><b class="lv-${r.e.st}">${Math.round(r.e.hi)}</b><small>Health · week of ${fmtD(r.week)}</small></div>`;
+    h += '<ul>' + r.e.labels.slice(0, 4).map(([k, t]) => `<li class="lv-${LV[k] || 'n'}">${esc(t)}</li>`).join('') + '</ul>';
+  } else {
+    const y = +m.slice(0, 4), c = HEALTH.clarity(s.id, y), n = HEALTH.clarityNormal(s.id);
+    h += `<div class="score"><b class="lv-n">–</b><small>${r ? 'Not enough data this month' : 'No weekly check this month'}</small></div>`;
+    if (c != null) h += `<p>Water clarity ${y}: ${Math.round(c)}% of sunlight reaches the seabed${n != null ? ` (usually ${Math.round(n)}%)` : ''}.</p>`;
+    h += '<p class="mute">Weekly checks exist for Apr–Sep 2025 and the latest weeks of 2026.</p>';
+  }
+  const pl = HEALTH.penalties(s).list;
+  h += `<p>${pl.length ? esc(pl.map(x => x.t).join(' · ')) : 'Little boat traffic nearby'}</p>`;
+  h += `<p class="act">→ ${esc(HEALTH.actions(s, r && r.e)[0])}</p>`;
+  return h;
+}
+function patchCard(i) {
+  const pr = i.pr;
+  let h = `<div class="ch"><b>Former seagrass</b><span class="tag">${pr.ha} ha${pr.depth != null ? ` · ${Math.abs(pr.depth).toFixed(0)} m` : ''}</span><button id="cardx" aria-label="Close">×</button></div>`;
+  h += `<p class="mute">Seagrass in ${Math.round(pr.before * 100)}% of the 2017–2020 maps, ${Math.round(pr.after * 100)}% in 2023–2025.</p>`;
+  if (i.su) {
+    h += `<div class="score"><b class="lv-${i.su.lvl}">${Math.round(i.su.score)}</b><small>${i.su.verdict}</small></div><ul>`;
+    h += `<li class="lv-${i.su.water >= 85 ? 'g' : i.su.water >= 70 ? 'a' : 'r'}">Water quality, summer 2025: ${Math.round(i.su.water)}/100 (${esc(i.nb.site.name)}, ${i.nb.km.toFixed(1)} km)</li>`;
+    h += i.su.pen.list.map(x => `<li class="lv-${x.v >= 10 ? 'r' : 'a'}">${esc(x.t)}</li>`).join('') + '</ul>';
+  } else h += '<p class="mute">No water-quality site within 4 km, so no replanting score.</p>';
+  if (pr.substrate) h += `<p>Seabed: ${esc(pr.substrate)}</p>`;
+  h += `<p class="act">→ ${i.su && i.su.lvl === 'g' ? 'Good candidate: confirm with a dive, then plan a pilot replanting.' : 'Find out why it disappeared (dive or drop camera) before replanting.'}</p>`;
+  return h;
+}
+function renderCard() {
+  const c = $('card');
+  if (!picked) { c.hidden = true; return; }
+  if (picked.kind === 'site') c.innerHTML = siteCard(HEALTH.SITES.find(s => s.id === picked.id));
+  else c.innerHTML = patchCard(INFO[picked.id]);
+  c.hidden = false;
+  $('cardx').onclick = () => { picked = null; renderCard(); };
+}
+function pick(p) { picked = p; renderCard(); setMenu(true); }
+
+// month changes also recolour the health dots and refresh an open site card
+const setMonth0 = setMonth;
+setMonth = i => { setMonth0(i); drawHealth(); if (picked && picked.kind === 'site') renderCard(); };
+document.addEventListener('keydown', e => { if (e.target.type == 'range') return;
+  if (e.key == 'h' || e.key == 'H') showHealth(!healthOn); if (e.key == 'p' || e.key == 'P') showRestore(!restoreOn); });
+const start2 = T.months.findIndex(m => m.month == '2025-08');      // the latest summer with weekly health checks
+setMonth(start2 >= 0 ? start2 : cur);
+</script>
+</body>
+</html>

@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Black Sea Seagrass</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>document.write(`<script src="tiles/steps.js?${Date.now()}"><\/script>`)</script>  <!-- never a cached steps.js after a rebuild -->
+<style>
+:root{--panel:rgba(255,255,255,.94);--fg:#1c2230;--muted:#5d6678;--line:#dde1e8;--sg:#2fdc5a}
+@media (prefers-color-scheme: dark){:root{--panel:rgba(26,31,40,.94);--fg:#e5e9f0;--muted:#97a1b2;--line:#2c3341}}
+html,body{margin:0;height:100%;background:#0d1b2a}
+body{font:14px/1.4 system-ui,"Segoe UI",sans-serif;color:var(--fg)}
+#map{position:absolute;inset:0;background:#0d1b2a}
+#menu{position:absolute;left:12px;top:12px;z-index:1002;width:40px;height:40px;padding:0;border-radius:10px;
+  background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.35);display:grid;place-content:center;gap:4px}
+#menu i{display:block;width:18px;height:2px;border-radius:1px;background:var(--fg);transition:transform .2s,opacity .2s}
+body.open #menu{box-shadow:none}
+body.open #menu i:nth-child(1){transform:translateY(6px) rotate(45deg)}
+body.open #menu i:nth-child(2){opacity:0}
+body.open #menu i:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+#panel{position:absolute;left:0;top:0;bottom:0;z-index:1001;width:min(300px,85vw);box-sizing:border-box;overflow-y:auto;
+  background:var(--panel);border-right:1px solid var(--line);box-shadow:4px 0 24px rgba(0,0,0,.35);padding:16px 18px;
+  transform:translateX(-105%);transition:transform .22s ease;visibility:hidden}
+body.open #panel{transform:none;visibility:visible}
+#panel h1{font-size:16px;margin:0 0 18px 52px;line-height:40px;margin-top:-4px}
+#panel h2{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:20px 0 8px}
+#timebar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:1000;width:min(560px,calc(100vw - 32px));box-sizing:border-box;
+  display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,.35)}
+#timebar>button{border:0;padding:4px 8px;font-size:14px}
+#timebar #dlabel{min-width:96px;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;text-align:center;border-radius:8px}
+#timebar #dlabel:hover,#timebar #dlabel[aria-expanded=true]{background:var(--line)}
+#timebar input[type=range]{flex:1;margin:0}
+#picker{position:absolute;left:0;right:0;bottom:calc(100% + 8px);padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 4px 24px rgba(0,0,0,.35);display:grid;grid-template-columns:auto repeat(12,1fr);gap:4px 3px;align-items:center;max-height:60vh;overflow-y:auto}
+#picker[hidden]{display:none}
+#picker b{font-size:12px;color:var(--muted);padding-right:6px;font-variant-numeric:tabular-nums}
+#picker button{border:0;padding:4px 0;font-size:12px;border-radius:6px}
+#picker button:hover:not(:disabled){background:var(--line)}
+#picker button:disabled{opacity:.25;cursor:default}
+#picker button.on{background:var(--sg);color:#0b2414;font-weight:600}
+button{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:2px 10px;cursor:pointer;font:inherit}
+#layers{display:flex;flex-direction:column;gap:10px}
+#layers .leg{font-size:14px;color:var(--fg)}
+#imgmode{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:4px}
+#imgmode[hidden]{display:none}
+#imgmode button{flex:1;border:0;border-radius:0;padding:6px 0}
+#imgmode button[aria-checked=true]{background:var(--sg);color:#0b2414;font-weight:600}
+#layers small{display:block;color:var(--muted);font-size:12px;margin-left:24px;margin-top:-6px}
+input[type=range]{width:100%;margin:8px 0 0}
+.leg{color:var(--muted);font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer}
+.leg[hidden]{display:none}
+.city{color:#f2f4f7;font:600 12px system-ui,"Segoe UI",sans-serif;white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000,0 0 6px #000}
+.city.big{font-size:15px}
+.mlabel{color:#eafff1;font:600 11px system-ui,"Segoe UI",sans-serif;white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000,0 0 5px #000;transform:translate(-50%,-50%)}
+.mlabel.new{color:#d6f1ff;font-style:italic}
+.city i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #000;margin-right:4px;vertical-align:middle}
+.country{color:rgba(230,235,245,.55);font:600 13px system-ui,sans-serif;letter-spacing:.35em;white-space:nowrap}
+.sw{width:12px;height:12px;border-radius:3px;background:var(--sg);opacity:.8;display:inline-block}
+.sw.rock{background:#d9a066}
+.sw.land{background:#8f9a6a}
+#card{position:absolute;right:12px;top:12px;z-index:1001;width:min(300px,calc(100vw - 80px));max-height:calc(100% - 24px);overflow-y:auto;box-sizing:border-box;
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,.35);padding:14px 16px}
+#card[hidden]{display:none}
+.leaflet-control-attribution.leaflet-control{font-size:9px;line-height:1.3;padding:0 4px;background:rgba(13,27,42,.55);color:#9aa4b2}
+.leaflet-control-attribution a{color:#b8c2d0}
+#card .ch{display:flex;align-items:baseline;gap:8px}
+#card .ch b{font-size:15px}
+#card .ch button{margin-left:auto;border:0;padding:0 4px;font-size:18px;line-height:1;color:var(--muted)}
+#card .tag{color:var(--muted);font-size:12px}
+#card .score{display:flex;align-items:baseline;gap:8px;margin:10px 0 6px}
+#card .score b{font-size:26px;font-variant-numeric:tabular-nums}
+#card .score small{color:var(--muted);font-size:12px}
+#card ul{list-style:none;margin:6px 0;padding:0}
+#card li{font-size:13px;padding:2px 0 2px 16px;position:relative}
+#card li::before{content:'';position:absolute;left:2px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--c,#7d8794)}
+#card p{margin:6px 0;font-size:13px}
+#card .mute{color:var(--muted)}
+#card ul.pts li{display:flex;gap:8px}
+#card ul.pts li b{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:500}
+#card .act{color:var(--fg);font-weight:500}
+.lv-g{--c:#3ecf6e;color:#3ecf6e} .lv-a{--c:#f2b134;color:#f2b134} .lv-r{--c:#e5534b;color:#e5534b} .lv-n{--c:#7d8794;color:#7d8794}
+#card li.lv-g,#card li.lv-a,#card li.lv-r,#card li.lv-n{color:var(--fg)}
+#demo-notice{position:absolute;z-index:500;top:10px;left:50%;transform:translateX(-50%);margin:0;padding:7px 10px;border-radius:6px;background:#0d1b2a;color:#e8ecf2;text-align:center;max-width:70%;font-size:12px;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<p id="demo-notice" hidden>Synthetic demo · Illustrative meadow outlines and water conditions</p>
+<button id="menu" title="Menu (M)" aria-label="Menu" aria-expanded="false" aria-controls="panel"><i></i><i></i><i></i></button>
+<aside id="panel">
+  <h1>Black Sea seagrass</h1>
+  <h2>Layers</h2>
+  <div id="layers">
+    <label class="leg" title="Seagrass meadows the model finds (one blob per meadow). Shortcut: S"><input type="checkbox" id="showObj" checked><span class="sw" style="background:rgba(62,207,110,.4);border:2px solid #3ecf6e;opacity:1"></span>Seagrass meadows</label>
+    <small>colour = health: green good · amber attention · red stressed · grey no data; dashed = possible new meadow</small>
+    <label class="leg" title="Shortcut: L"><input type="checkbox" id="showLand" checked><span class="sw land"></span>Land</label>
+    <label class="leg" hidden title="Seabed rock from the official EU habitat map (EUSeaMap 2025), Burgas, Nesebar and Sozopol only. Shortcut: R"><input type="checkbox" id="showRocks"><span class="sw rock"></span>Rocks</label>
+    <label class="leg" title="Town and meadow names. Shortcut: N"><input type="checkbox" id="showNames" checked><span class="sw" style="background:transparent;border:1px solid var(--muted);opacity:1;font:700 9px/10px system-ui;text-align:center;color:var(--fg)">A</span>Labels</label>
+    <div id="imgmode" role="radiogroup" aria-label="Image" title="Shortcut: F">
+      <button id="modeNormal" role="radio" aria-checked="true">Normal</button><button id="modeFiltered" role="radio" aria-checked="false">Model view</button></div>
+  </div>
+</aside>
+<aside id="card" hidden></aside>
+<div id="timebar">
+  <button id="prev" title="Previous month (Left arrow, Ctrl + wheel towards you)" aria-label="Previous month">◀</button>
+  <button id="dlabel" title="Pick a month" aria-haspopup="dialog" aria-expanded="false"></button>
+  <button id="next" title="Next month (Right arrow, Ctrl + wheel away)" aria-label="Next month">▶</button>
+  <input type="range" id="dslider" min="0" value="0" aria-label="Month">
+  <div id="picker" role="dialog" aria-label="Pick a month" hidden></div>
+</div>
+<script>
+// Satellite map of the coast (yearly cloud-free mosaic) with the model's monthly seagrass on top (tiles from scripts/build_tiles.py);
+// optional: our cleaned monthly view of the shallow sea.
+const T = window.TILES, $ = id => document.getElementById(id);
+// the meadow map is made from 12 months of images, so the first one exists from Jan 2018 on: no months before it
+const synthetic = T.synthetic === true;
+$('demo-notice').hidden = !synthetic;
+if (synthetic) {
+  $('showLand').closest('label').hidden = true;
+  $('imgmode').hidden = true;
+}
+const FIRST_MONTH = '2018-01';
+T.months = T.months.filter(m => m.month >= FIRST_MONTH);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const DOT_ZOOM = 11.5;
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtMonth = m => `${MON[+m.slice(5) - 1]} ${m.slice(0, 4)}`;
+
+// the map is one narrow rectangle around the coast (Rezovo - Durankulak); outside it is plain background
+const COAST = L.latLngBounds([41.95, 27.30], [43.80, 28.75]);
+const map = L.map('map', {preferCanvas: true, zoomSnap: 0.25, zoomControl: false, maxBounds: COAST.pad(0.05), maxBoundsViscosity: 0.9}).fitBounds(T.bounds);
+// can't zoom out further than the whole rectangle fitting the window
+const fitMin = () => map.setMinZoom(map.getBoundsZoom(COAST, false));
+fitMin(); map.on('resize', fitMin);
+map.attributionControl.setPrefix(false);   // no 'Leaflet' link or flag
+L.control.scale({imperial: false}).addTo(map);
+window.map = map;                    // handy for debugging from the console
+map.createPane('sea').style.zIndex = 300;
+map.createPane('mask').style.zIndex = 410; map.getPane('mask').style.pointerEvents = 'none';
+map.createPane('rocks').style.zIndex = 415;
+map.createPane('sg').style.zIndex = 420;
+map.createPane('names').style.zIndex = 450; map.getPane('names').style.pointerEvents = 'none';
+
+// crisp rectangle edge: four plain rectangles around COAST painted in the background colour
+const OUT = COAST.pad(2), maskOpts = {pane: 'mask', stroke: false, fillColor: '#0d1b2a', fillOpacity: 1, interactive: false};
+[[[OUT.getSouth(), OUT.getWest()], [COAST.getSouth(), OUT.getEast()]], [[COAST.getNorth(), OUT.getWest()], [OUT.getNorth(), OUT.getEast()]],
+ [[COAST.getSouth(), OUT.getWest()], [COAST.getNorth(), COAST.getWest()]], [[COAST.getSouth(), COAST.getEast()], [COAST.getNorth(), OUT.getEast()]]]
+  .forEach(b => L.rectangle(b, maskOpts).addTo(map));
+// map edge: a thin frame around the rectangle
+L.rectangle(COAST, {pane: 'mask', color: '#9fb3cc', weight: 2, opacity: .8, fill: false, interactive: false}).addTo(map);
+// satellite map: EOX Sentinel-2 cloudless yearly mosaics, the year follows the slider; only inside COAST.
+// The 2016-2019 mosaics are much blurrier when zoomed in, so years before 2020 use the 2020 one.
+const baseYear = y => Math.max(2020, Math.min(2024, y));
+const baseUrl = y => `base/${baseYear(y) == 2016 ? 's2cloudless' : 's2cloudless-' + baseYear(y)}_3857/{z}/{y}/{x}.jpg`;   // scripts/serve.py: cached EOX tiles
+// tiles load only for what is on screen (plus a 1-tile margin); they refresh while zooming so detail sharpens at once
+const LAZY = {keepBuffer: 1};
+const baseOpts = {...LAZY, maxZoom: 19, maxNativeZoom: 15, bounds: COAST, pane: 'tilePane',
+  attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> © EOX · Copernicus Sentinel-2'};
+// image: Normal = the satellite map only; Filtered = our cleaned images of this month on top of it in the shallow sea
+let ground = !synthetic;          // Land switch: off hides the satellite map and paints the land in the coast boxes over
+let clean = false;
+const drawBase = () => swap('base', baseUrl(+T.months[cur].month.slice(0, 4)), baseOpts, ground && !synthetic);
+// Normal: the month's real Sentinel-2 photo as delivered; Model view: the same photo as the model gets it (only the
+// pixels it may use, brightened; everything it ignores black). One date each, never blended (scripts/build_raw_tiles.py).
+// Outside the coast boxes: the yearly satellite map.
+const seaUrl = (m, on) => `tiles/${on ? 'model' : 'raw'}/${m}/{z}/{x}/{y}.webp?${T.built || 0}`;
+const drawClean = () => swap('sea', seaUrl(T.months[cur].month, clean), monthOpts('sea', SEA_ZMAX), !synthetic);
+const showClean = on => { if (synthetic) return; clean = on; $('modeNormal').setAttribute('aria-checked', !on); $('modeFiltered').setAttribute('aria-checked', on);
+  drawClean(); prefetchSoon(); };
+$('modeNormal').onclick = () => showClean(false);
+$('modeFiltered').onclick = () => showClean(true);
+
+// names (Labels toggle): the Turkish border (hand-drawn, approximate) and the main coastal towns
+const CITIES = [['Varna', 43.204, 27.910, 1], ['Burgas', 42.504, 27.462, 1], ['Durankulak', 43.690, 28.531], ['Shabla', 43.539, 28.535],
+  ['Kavarna', 43.433, 28.339], ['Balchik', 43.408, 28.163], ['Obzor', 42.818, 27.880], ['Nesebar', 42.659, 27.736],
+  ['Pomorie', 42.556, 27.640], ['Sozopol', 42.418, 27.696], ['Primorsko', 42.268, 27.758], ['Tsarevo', 42.170, 27.851], ['Ahtopol', 42.098, 27.940]];
+const BORDERS = [[[41.983, 28.032], [41.972, 27.96], [41.99, 27.87], [42.02, 27.80], [42.06, 27.70], [42.08, 27.60], [42.03, 27.50], [41.99, 27.40]]];
+const COUNTRIES = [['BULGARIA', 42.95, 27.55], ['TURKEY', 41.93, 27.75], ['BLACK SEA', 42.95, 28.30]];
+const names = L.layerGroup([
+  ...BORDERS.map(b => L.polyline(b, {pane: 'names', color: '#e8ecf2', weight: 1.5, opacity: .7, dashArray: '6 5', interactive: false})),
+  ...COUNTRIES.map(([t, la, lo]) => L.marker([la, lo], {pane: 'names', interactive: false,
+    icon: L.divIcon({className: 'country', html: t, iconSize: null, iconAnchor: [t.length * 7, 8]})})),
+  ...CITIES.map(([t, la, lo, big]) => L.marker([la, lo], {pane: 'names', interactive: false,
+    icon: L.divIcon({className: 'city' + (big ? ' big' : ''), html: `<i></i>${t}`, iconSize: null, iconAnchor: [4, 8]})}))]);
+names.addTo(map);
+
+// month layers; a new month's tiles replace the old ones only once loaded (no flicker)
+const tileOpts = {...LAZY, minNativeZoom: T.zmin, maxNativeZoom: T.zmax, maxZoom: 19, bounds: L.latLngBounds(T.bounds).pad(0.02), errorTileUrl: BLANK};
+// zoomed out the month layers use tiles one zoom level coarser, drawn twice as big: a quarter of the requests,
+// so changing the month is quick; from LOW_ZOOM on they switch to full detail
+const LOW_ZOOM = 12;
+const low = () => map.getZoom() < LOW_ZOOM;
+const detail = () => low() ? -1 : 0;
+const SEA_ZMAX = T.sea_zmax || 14;   // Normal / Model view: zoom 14 = the satellite's full 10 m detail (made on demand by serve.py); less in the demo data
+// While scrolling through months quickly (scrub), zoomed in uses one detail level coarser than the screen (a quarter
+// of the tiles, all pre-built, never the on-demand zoom 14); SETTLE_MS after the last step it sharpens to full detail.
+const SETTLE_MS = 450;
+let scrubbing = false;
+const scrubZ = zmax => Math.max(T.zmin, Math.min(zmax, Math.round(map.getZoom()) - 1, T.zmax));
+const monthOpts = (pane, zmax = T.zmax) => low() ? {...tileOpts, pane, tileSize: 512, zoomOffset: -1, minNativeZoom: T.zmin + 1, maxNativeZoom: T.zmax + 1}
+                                : {...tileOpts, pane, maxNativeZoom: scrubbing ? scrubZ(zmax) : zmax};
+// per kind at most two layers: the one on screen (fully loaded) and the one loading. Scrubbing the slider drops
+// half-loaded months straight away (their tile requests are cancelled) instead of stacking them up.
+const layers = {base: [], sea: [], sg: []};
+function swap(kind, url, opts, show) {
+  const all = layers[kind], top = all[all.length - 1];
+  if (!show) { all.forEach(l => map.removeLayer(l)); layers[kind] = []; return; }
+  const key = url + '|' + (opts.tileSize || 256) + '|' + opts.maxNativeZoom;
+  if (top && top._key === key) return;
+  const shown = [...all].reverse().find(l => l._ready);
+  all.forEach(l => { if (l !== shown) map.removeLayer(l); });
+  const ly = L.tileLayer(url, opts).addTo(map); ly._key = key;
+  layers[kind] = shown ? [shown, ly] : [ly];
+  ly.once('load', () => { ly._ready = true;
+    if (layers[kind][layers[kind].length - 1] === ly) { layers[kind].forEach(l => { if (l !== ly) map.removeLayer(l); }); layers[kind] = [ly]; } });
+}
+
+// seagrass: only the meadow blobs, at every zoom
+let objOn = true, cur = 0;
+const drawSg = () => drawObj();
+// meadow outlines (scripts/build_objects_layer.py): one polygon per meadow object, from the latest 3-month window
+// up to the end of this month; green = overlaps a mapped meadow, blue = candidate outside mapped meadows
+const objs = L.layerGroup().addTo(map), objLabels = L.layerGroup(), objCache = {};
+// meadow names: big meadows first, small ones only when zoomed in (too crowded otherwise)
+const labelMinHa = z => z < 11 ? Infinity : z < 12 ? 20 : z < 13 ? 5 : z < 14 ? 1 : 0;
+let namesOn = true, objLabelAll = [];
+const drawLabels = () => { const min = labelMinHa(map.getZoom());
+  objLabels.clearLayers(); if (namesOn && objOn) objLabelAll.forEach(m => m.options.ha >= min && objLabels.addLayer(m));
+  objLabels.addTo(map); namesOn ? names.addTo(map) : map.removeLayer(names); };
+const showNames = on => { namesOn = on; $('showNames').checked = on; drawLabels(); };
+$('showNames').onchange = e => showNames(e.target.checked);
+map.on('zoomend', drawLabels);
+let objIndex = null;
+const objWin = m => { if (!objIndex) return null; const end = m.replace('-', '') + '31';
+  let k = null; for (const w of objIndex) if (w <= end) k = w; return k; };
+async function drawObj() {
+  const i = cur;
+  if (!objOn) return objs.clearLayers();
+  objIndex ||= await fetch(`tiles/objects/index.json?${T.built || 0}`).then(r => r.json()).then(j => j.windows).catch(() => null);
+  const k = objWin(T.months[i].month); if (!k) return objs.clearLayers();
+  const fc = await (objCache[k] ||= fetch(`tiles/objects/${k}.json?${T.built || 0}`).then(r => r.json()));
+  if (i !== cur || !objOn) return;
+  objs.clearLayers();
+  const known = f => f.properties.status.startsWith('mapped');
+  if (map.getZoom() < DOT_ZOOM) { objLabelAll = []; drawLabels(); return drawDots(fc, known); }
+  objLabelAll = fc.features.filter(f => f.properties.label).map(f => L.marker(f.properties.label, {pane: 'names', interactive: false, ha: f.properties.ha,
+    icon: L.divIcon({className: 'mlabel' + (known(f) ? '' : ' new'), html: esc(f.properties.name), iconSize: null})}));
+  drawLabels();
+  L.geoJSON(fc, {pane: 'sg', style: f => { const c = HCOL[meadowHealth(f).st];
+      return {color: c, weight: 1.5, opacity: 1, fill: true, fillColor: c, fillOpacity: .4, dashArray: known(f) ? null : '5 4'}; }})
+    .bindTooltip(l => { const p = l.feature.properties, hh = meadowHealth(l.feature);
+      return `<b>${esc(p.name || '')}</b><br>${p.ha.toFixed(1)} ha · ${known(l.feature) ? 'known meadow' : 'possible new meadow'}`
+        + (hh.hi != null ? `<br>${Math.round(hh.hi)}% health index${hh.kind === 'year' ? ' (light only)' : ''}` : ''); }, {sticky: true})
+    .on('click', e => { const c = e.layer.getBounds().getCenter();
+      const p = e.layer.feature.properties; pick({kind: 'blob', name: p.name, also: p.also || [], ha: p.ha, known: known(e.layer.feature), lat: c.lat, lon: c.lng}); })
+    .addTo(objs);
+}
+// meadow health = the health check of the nearest monitored site (health/engine.js, within 4 km) for this month:
+// the weekly Health Index where a weekly check exists (Apr-Sep 2025, latest weeks of 2026), else a light-only score
+// from that year's water clarity; colour green >= 75, amber 50-75, red < 50, grey no data
+const HCOL = {g: '#3ecf6e', a: '#f2b134', r: '#e5534b', n: '#9aa4b2'};
+const healthSt = hi => hi == null ? 'n' : hi >= 75 ? 'g' : hi >= 50 ? 'a' : 'r';
+const healthCache = {};
+function meadowHealth(f) {
+  const p = f.properties || f, m = T.months[cur].month;
+  if (!window.HEALTH || !p.label) return {st: 'n', hi: null};
+  const nb = HEALTH.nearest(p.label[0], p.label[1]); if (!nb) return {st: 'n', hi: null};
+  const key = nb.site.id + m; if (healthCache[key]) return {...healthCache[key], nb};
+  const r = HEALTH.evalMonth(nb.site, m), y = +m.slice(0, 4), c = HEALTH.clarity(nb.site.id, y);
+  let out;
+  if (r && r.e.st !== 'n') out = {kind: 'week', hi: r.e.hi, st: healthSt(r.e.hi), ind: r.e.ind, week: r.week};
+  else if (c != null) { const s = HEALTH.lightScore(c);
+    out = {kind: 'year', hi: s, st: healthSt(s), ind: {light: {v: c, s, lvl: c >= 20 ? 'g' : c >= 11 ? 'a' : 'r'}}, year: y}; }
+  else out = {kind: 'none', hi: null, st: 'n'};
+  healthCache[key] = out; return {...out, nb};
+}
+// zoomed out: one dot per meadow (at its label point, sized by area); dots that overlap on screen merge into one,
+// green when mostly known meadow, blue when mostly possible new; click zooms in
+const MERGE_PX = 22;
+function drawDots(fc, known) {
+  const z = map.getZoom(), groups = [];
+  [...fc.features].filter(f => f.properties.label).sort((a, b) => b.properties.ha - a.properties.ha).forEach(f => {
+    const [lat, lon] = f.properties.label, ha = f.properties.ha, kn = known(f) ? ha : 0, p = map.project([lat, lon], z);
+    const g = groups.find(g => g.p.distanceTo(p) < MERGE_PX);
+    const hi = meadowHealth(f).hi, hw = hi != null ? ha : 0;
+    if (!g) return groups.push({p, lat: lat * ha, lon: lon * ha, ha, kn, n: 1, name: f.properties.name, hs: (hi || 0) * hw, hw});
+    g.lat += lat * ha; g.lon += lon * ha; g.ha += ha; g.kn += kn; g.n++; g.hs += (hi || 0) * hw; g.hw += hw;
+  });
+  groups.forEach(g => {
+    const hi = g.hw ? g.hs / g.hw : null, ll = [g.lat / g.ha, g.lon / g.ha], c = HCOL[healthSt(hi)];
+    L.circleMarker(ll, {pane: 'sg', radius: Math.max(3, Math.min(14, 1.3 * Math.sqrt(g.ha))), color: c, weight: 1.5, fillColor: c, fillOpacity: .55})
+      .bindTooltip((g.n > 1 ? `${g.n} meadows · ${g.ha.toFixed(0)} ha` : `<b>${esc(g.name)}</b><br>${g.ha.toFixed(1)} ha`) + (hi != null ? `<br>${Math.round(hi)}% healthy` : ''))
+      .on('click', () => map.flyTo(ll, Math.max(DOT_ZOOM + .5, Math.min(z + 2, 14)))).addTo(objs);
+  });
+}
+map.on('zoomend', () => { const d = map.getZoom() < DOT_ZOOM; if (d || drawObj.dots) drawObj(); drawObj.dots = d; });
+const showObj = on => { objOn = on; $('showObj').checked = on; drawSg(); drawLabels(); };
+$('showObj').onchange = e => showObj(e.target.checked);
+// land mask tiles (scripts/build_land_tiles.py): the coast boxes' land in the background colour
+const landMask = L.tileLayer(`tiles/land/{z}/{x}/{y}.png?${T.built || 0}`, {...tileOpts, pane: 'mask'});
+const showLand = on => { if (synthetic) return; ground = on; $('showLand').checked = on; on ? map.removeLayer(landMask) : landMask.addTo(map); drawBase(); };
+$('showLand').onchange = e => showLand(e.target.checked);
+// rocks: official EU habitat map (scripts/build_rock_layer.py -> rocks.js), loaded the first time it is switched on
+let rocks = null;
+function showRocks(on) {
+  $('showRocks').checked = on;
+  if (!on) { if (rocks) map.removeLayer(rocks); return; }
+  if (rocks) return rocks.addTo(map);
+  const sc = document.createElement('script'); sc.src = `rocks.js?${T.built || 0}`;
+  sc.onload = () => { rocks = L.geoJSON(window.ROCKS, {pane: 'rocks', style: {color: '#d9a066', weight: 1, opacity: .9, fillColor: '#d9a066', fillOpacity: .35}})
+    .bindTooltip('Rock (EUSeaMap 2025)', {sticky: true}); if ($('showRocks').checked) rocks.addTo(map); };
+  document.head.appendChild(sc);
+}
+$('showRocks').onchange = e => showRocks(e.target.checked);
+map.on('zoomend', drawClean);   // swap() keeps the layer unless the detail level changed
+
+// months
+$('dslider').max = T.months.length - 1;
+function setMonth(i) {
+  cur = Math.max(0, Math.min(T.months.length - 1, i));
+  const m = T.months[cur];
+  $('dslider').value = cur; $('dlabel').textContent = fmtMonth(m.month);
+  if (typeof stopPrefetch == 'function') stopPrefetch();
+  const now = performance.now(); scrubbing = now - (setMonth.last || 0) < SETTLE_MS; setMonth.last = now;
+  clearTimeout(setMonth.t); setMonth.t = setTimeout(() => { drawBase(); drawClean(); drawSg(); prefetchSoon(); }, 60);
+  clearTimeout(setMonth.s); setMonth.s = setTimeout(() => { if (scrubbing) { scrubbing = false; drawClean(); } }, SETTLE_MS);
+}
+
+// preload the previous and next month's tiles for what is on screen, so stepping the slider shows them at once
+// (tiles are cached by the browser for a year; the layers then load them from cache)
+// a queue worked off a few at a time: the browser opens only ~6 connections per server, so preloads must leave room
+// for what is on screen and for clicks (e.g. loading the rocks layer)
+const PRE_PARALLEL = 3;
+let pre = [], preQ = [];
+const stopPrefetch = () => { preQ = []; pre.forEach(im => { im.onload = im.onerror = null; im.src = ''; }); pre = []; };
+function preNext() {
+  const u = preQ.shift(); if (!u) return;
+  const im = new Image(); pre.push(im);
+  im.onload = im.onerror = () => { pre = pre.filter(x => x !== im); preNext(); };
+  im.src = u;
+}
+function tileUrls(tpl, zMin, zMax, off = 0) {
+  const z = Math.max(zMin, Math.min(zMax, Math.round(map.getZoom()) + off)), b = map.getBounds().pad(0.1);
+  const p0 = map.project(b.getNorthWest(), z).divideBy(256).floor(), p1 = map.project(b.getSouthEast(), z).divideBy(256).floor();
+  const out = [];
+  for (let x = p0.x; x <= p1.x; x++) for (let y = p0.y; y <= p1.y; y++) out.push(L.Util.template(tpl, {z, x, y}));
+  return out;
+}
+function prefetch() {
+  stopPrefetch();
+  if (synthetic) return;
+  // zoomed out (coarse tiles, ~10 per month) up to 40 months each way; zoomed in the full-detail tiles of the next and
+  // previous month, then the scrub-level tiles (one level coarser) of 12 months each way; nearest months first
+  const reach = low() ? 40 : 12, off = detail(), urls = [], y0 = baseYear(+T.months[cur].month.slice(0, 4));
+  const zs = Math.round(map.getZoom()), sz = scrubZ(SEA_ZMAX);
+  for (let k = 1; k <= reach; k++) for (const i of [cur + k, cur - k]) {
+    const m = T.months[i]; if (!m) continue;
+    if (low()) urls.push(...tileUrls(seaUrl(m.month, clean), T.zmin, T.zmax, off));
+    else {
+      if (k == 1) urls.push(...tileUrls(seaUrl(m.month, clean), T.zmin, SEA_ZMAX, 0));
+      urls.push(...tileUrls(seaUrl(m.month, clean), sz, sz, sz - zs));
+    }
+    const y = +m.month.slice(0, 4);
+    if (ground && k == 1 && baseYear(y) != y0) urls.push(...tileUrls(baseUrl(y), 0, 15));
+  }
+  objIndex && [...new Set(T.months.slice(Math.max(0, cur - reach), cur + reach + 1).map(m => objWin(m.month)))]
+    .forEach(k => k && (objCache[k] ||= fetch(`tiles/objects/${k}.json?${T.built || 0}`).then(r => r.json())));
+  preQ = urls.slice(0, 800);                            // cap for huge screens
+  for (let k = 0; k < PRE_PARALLEL; k++) preNext();
+}
+const prefetchSoon = () => { clearTimeout(prefetchSoon.t); prefetchSoon.t = setTimeout(prefetch, 400); };   // after the visible tiles
+map.on('moveend', prefetchSoon);
+map.on('movestart zoomstart', () => { clearTimeout(prefetchSoon.t); stopPrefetch(); });
+$('dslider').oninput = e => setMonth(+e.target.value);
+function showPicker(on) {
+  const p = $('picker'); p.hidden = !on; $('dlabel').setAttribute('aria-expanded', on); if (!on) return;
+  const idx = {}; T.months.forEach((m, i) => idx[m.month] = i);
+  const years = [...new Set(T.months.map(m => m.month.slice(0, 4)))];
+  p.innerHTML = years.map(y => `<b>${y}</b>` + MON.map((n, k) => { const m = `${y}-${String(k + 1).padStart(2, '0')}`, i = idx[m];
+    return `<button ${i == null ? 'disabled' : `data-i="${i}"`} class="${i === cur ? 'on' : ''}">${n}</button>`; }).join('')).join('');
+  p.querySelector('.on')?.scrollIntoView({block: 'nearest'});
+}
+$('dlabel').onclick = e => { e.stopPropagation(); showPicker($('picker').hidden); };
+$('picker').onclick = e => { e.stopPropagation(); const i = e.target.dataset.i; if (i != null) { setMonth(+i); showPicker(false); } };
+document.addEventListener('click', () => showPicker(false));
+document.addEventListener('keydown', e => { if (e.key == 'Escape') showPicker(false); });
+$('prev').onclick = () => setMonth(cur - 1);
+$('next').onclick = () => setMonth(cur + 1);
+const setMenu = on => { document.body.classList.toggle('open', on); $('menu').setAttribute('aria-expanded', on); };
+$('menu').onclick = () => setMenu(!document.body.classList.contains('open'));
+document.addEventListener('keydown', e => { if (e.key == 'm' || e.key == 'M') setMenu(!document.body.classList.contains('open'));
+  if (e.key == 'Escape') setMenu(false); });
+document.addEventListener('keydown', e => { if (e.target.type == 'range') return;
+  if (e.key == 'ArrowLeft') setMonth(cur - 1); if (e.key == 'ArrowRight') setMonth(cur + 1);
+  if (e.key == 's' || e.key == 'S') showObj(!objOn); if (e.key == 'n' || e.key == 'N') showNames(!namesOn); if (e.key == 'l' || e.key == 'L') showLand(!ground);
+  if (e.key == 'f' || e.key == 'F') showClean(!clean); });
+// Ctrl + mouse wheel scrolls through the months (like slices in a DICOM viewer): wheel away = later, towards you = earlier.
+// Caught before Leaflet and the browser, so it neither zooms the map nor the page; one month per wheel notch.
+let wheelAcc = 0;
+window.addEventListener('wheel', e => {
+  if (!e.ctrlKey) return;
+  e.preventDefault(); e.stopPropagation();
+  wheelAcc += e.deltaMode ? e.deltaY * 40 : e.deltaY;
+  const steps = Math.trunc(wheelAcc / 50);
+  if (steps) { wheelAcc -= steps * 50; setMonth(cur - Math.sign(steps)); }
+}, {passive: false, capture: true});
+
+showClean(false);
+const start = T.months.findIndex(m => m.month == '2018-08');
+setMonth(start >= 0 ? start : T.months.length - 1);
+</script>
+<script src="health/sites.js"></script>
+<script src="health/sites_extra.js"></script>
+<script src="health/health_snapshot.js"></script>
+<script src="health/pressures.js"></script>
+<script src="health/trends.js"></script>
+<script src="health/history.js"></script>
+<script src="health/engine.js"></script>
+<script>
+// ---------- meadow health (health-monitoring branch engine, health/engine.js): click a meadow
+const HC = {g: '#3ecf6e', a: '#f2b134', r: '#e5534b', n: '#7d8794'};
+const LV = {p: 'g', w: 'a', m: 'r'};
+const fmtD = d => `${+d.slice(8)} ${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+const curMonth = () => T.months[cur].month;
+let picked = null;
+
+// the card: a floating panel on the right for the clicked meadow
+function blobCard(b) {
+  let h = `<div class="ch"><b>${esc(b.name || 'Seagrass meadow')}</b><span class="tag">${b.ha.toFixed(1)} ha · ${b.known ? 'known meadow' : 'possible new meadow'}</span><button id="cardx" aria-label="Close">×</button></div>`;
+  const hh = meadowHealth({label: [b.lat, b.lon]}), nb = hh.nb;
+  if (!nb) return h + '<p class="mute">No water-health site within 4 km of this meadow.</p>';
+  h += healthBlock(hh);
+  return h + `<p class="mute">From monitored site ${esc(nb.site.name)}, ${nb.km.toFixed(1)} km away</p>` + siteHealth(nb.site);
+}
+// the big health % and how each condition adds to it: score = weighted average of the condition scores (0-100),
+// weights light 40 %, temperature 25 %, oxygen 20 %, plankton 15 %; missing conditions are left out, the rest reweighted
+const IND = {light: v => `${Math.round(v)}% of sunlight reaches the seabed`, temp: v => `Water ${v.toFixed(1)} °C`,
+  o2: v => `Oxygen ${(v * 0.032).toFixed(1)} mg/L`, chl: v => `Plankton ${v.toFixed(1)}× normal`};
+const ST_NAME = {g: 'Good', a: 'Attention needed', r: 'Stressed', n: 'Not enough data'};
+function healthBlock(hh) {
+  if (hh.hi == null) return `<div class="score"><b class="lv-n">–</b><small>No health data for this month</small></div>`;
+  let h = `<div class="score" title="75+ good, 50-75 attention, under 50 stressed"><b class="lv-${hh.st}">${Math.round(hh.hi)}%</b><small>health index${hh.kind === 'year' ? ' · light only' : ''}</small></div>`;
+  const ks = Object.keys(IND).filter(k => hh.ind[k]), sw = ks.reduce((a, k) => a + HEALTH.W[k], 0);
+  h += '<ul class="pts">' + ks.map(k => { const d = hh.ind[k], max = 100 * HEALTH.W[k] / sw;
+    return `<li class="lv-${d.lvl}">${IND[k](d.v)}<b>${Math.round(d.s * max / 100)}/${Math.round(max)}</b></li>`; }).join('') + '</ul>';
+  return h;
+}
+function siteHealth(s) {
+  const r = HEALTH.evalMonth(s, curMonth());
+  let h = `<p class="act">→ ${esc(HEALTH.actions(s, r && r.e)[0])}</p>`;
+  return h;
+}
+function renderCard() {
+  const c = $('card');
+  if (!picked) { c.hidden = true; return; }
+  if (picked.kind === 'blob') c.innerHTML = blobCard(picked);
+  c.hidden = false;
+  $('cardx').onclick = () => { picked = null; renderCard(); };
+}
+function pick(p) { picked = p; renderCard(); }
+
+// month changes refresh an open meadow card (its health is per month)
+drawObj();
+const setMonth0 = setMonth;
+setMonth = i => { setMonth0(i); if (picked && picked.kind === 'blob') renderCard(); };
+</script>
+</body>
+</html>

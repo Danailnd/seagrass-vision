@@ -1,0 +1,12 @@
+matplotlib>=3.8,<4
+numpy>=1.26,<3
+pillow>=10,<13
+pyproj>=3.6,<4
+pystac-client>=0.8,<1
+python-dotenv>=1,<2
+rasterio>=1.4,<2
+scikit-learn>=1.5,<2
+scipy>=1.13,<2
+sentinelhub>=3.10,<4
+shapely>=2.0,<3
+tqdm>=4.66,<5

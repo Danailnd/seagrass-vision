@@ -1,0 +1,134 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              27.7312,
+              42.429
+            ],
+            [
+              27.7324,
+              42.433
+            ],
+            [
+              27.7384,
+              42.434
+            ],
+            [
+              27.742,
+              42.432
+            ],
+            [
+              27.7396,
+              42.429
+            ],
+            [
+              27.7312,
+              42.429
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "name": "Example meadow A",
+        "label": [
+          42.431,
+          27.736
+        ],
+        "ha": 21.6,
+        "status": "mapped"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              27.762,
+              42.451
+            ],
+            [
+              27.763,
+              42.455
+            ],
+            [
+              27.768,
+              42.456
+            ],
+            [
+              27.771,
+              42.454
+            ],
+            [
+              27.769,
+              42.451
+            ],
+            [
+              27.762,
+              42.451
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "name": "Example meadow B",
+        "label": [
+          42.453,
+          27.766
+        ],
+        "ha": 14,
+        "status": "mapped"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              27.747,
+              42.404
+            ],
+            [
+              27.748,
+              42.408
+            ],
+            [
+              27.753,
+              42.409
+            ],
+            [
+              27.756,
+              42.407
+            ],
+            [
+              27.754,
+              42.404
+            ],
+            [
+              27.747,
+              42.404
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "name": "Example candidate",
+        "label": [
+          42.406,
+          27.751
+        ],
+        "ha": 10,
+        "status": "candidate"
+      }
+    }
+  ]
+}

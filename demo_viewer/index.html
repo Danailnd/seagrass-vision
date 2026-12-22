@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seagrass Watch Demo</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f6f7f8;--panel:#fff;--ink:#16202a;--muted:#5d6b78;--line:#dfe4e8;--accent:#0f7a5a;--accent-soft:#e3f3ec;--warn:#b54708}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1418;--panel:#172027;--ink:#e6edf2;--muted:#94a3b0;--line:#2a3640;--accent:#3ccf98;--accent-soft:#163a2e;--warn:#f79009}}
+:root[data-theme="dark"]{--bg:#0f1418;--panel:#172027;--ink:#e6edf2;--muted:#94a3b0;--line:#2a3640;--accent:#3ccf98;--accent-soft:#163a2e;--warn:#f79009}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;gap:16px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:650}
+header .sub{color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:transparent;color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer;font:inherit}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs button:disabled{opacity:.4;cursor:not-allowed}
+main{display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 57px)}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:14px 16px;overflow:auto}
+aside h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 0 8px}
+aside h2:first-child{margin-top:0}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.row label{flex:1;cursor:pointer}
+.sw{width:14px;height:14px;border-radius:3px;display:inline-block;vertical-align:-2px;margin-right:6px}
+.card{background:var(--accent-soft);border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px}
+.card b{font-weight:650}
+.note{color:var(--muted);font-size:12.5px}
+.stat{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:13px}
+.stat span:nth-child(even){font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.right{display:grid;grid-template-rows:1fr 230px;min-width:0}
+#map{min-height:0}
+.bottom{background:var(--panel);border-top:1px solid var(--line);padding:8px 16px;display:grid;grid-template-rows:auto 1fr;min-width:0}
+.timebar{display:flex;align-items:center;gap:12px}
+.timebar input{flex:1}
+.timebar .when{min-width:300px;font-variant-numeric:tabular-nums}
+.play{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:4px 10px;cursor:pointer}
+.chartwrap{position:relative;min-height:0}
+input[type=range]{accent-color:var(--accent)}
+@media (max-width:820px){main{grid-template-columns:1fr;height:auto}aside{border-right:0;border-bottom:1px solid var(--line)}.right{grid-template-rows:60vh 260px}.timebar .when{min-width:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Seagrass Watch · Bulgarian Black Sea</h1>
+  <div class="tabs" id="areaTabs"></div>
+  <div class="tabs" id="modeTabs">
+    <button data-mode="time" class="on">Over time</button>
+    <button data-mode="test">Change test</button>
+    <button data-mode="static">Best static map</button>
+  </div>
+</header>
+<main>
+  <aside>
+    <h2>Layers</h2>
+    <div class="row"><input type="checkbox" id="lImg" checked><label for="lImg">Satellite image of the window</label></div>
+    <div class="row"><input type="checkbox" id="lPred" checked><label for="lPred"><span class="sw" id="predSw" style="background:#28dc5a"></span><span id="predName">Seagrass (temporal model)</span></label></div>
+    <div class="row"><span class="note" style="width:70px">opacity</span><input type="range" id="op" min="0" max="100" value="85"></div>
+    <div class="row" id="rockRow"><input type="checkbox" id="lRock" checked><label for="lRock"><span class="sw" style="background:#cd7837"></span>Rock / shore stones (model)</label></div>
+    <div class="row"><input type="checkbox" id="lObj" checked><label for="lObj"><span class="sw" style="border:2px solid #fff;background:transparent"></span>Meadow objects (hover)</label></div>
+    <div class="row"><input type="checkbox" id="lMead" checked><label for="lMead"><span class="sw" style="border:2px solid #ffd200;background:transparent"></span>Mapped meadows (dive survey)</label></div>
+    <div class="row" id="regRow"><input type="checkbox" id="lReg" checked><label for="lReg"><span class="sw" style="border:2px solid #ff3c3c;background:transparent"></span>Synthetic change areas</label></div>
+    <h2>This window</h2>
+    <div class="stat" id="stats"></div>
+    <div id="explain"></div>
+    <h2>What you are looking at</h2>
+    <p class="note">Sentinel-2, 10 m pixels. Each map uses the clear dates of the 12 months before the shown date; the
+    temporal model looks at all of them at once and learns which to trust. Every area is mapped by a model that never
+    saw that area's labels. Ground truth: Berov et al. 2022 (SEANOE).</p>
+    <p class="note" id="caveat"></p>
+    <p class="note">Lakes and ports are excluded (no-go areas). Brown = rock / shore stones as the model sees them.</p>
+  </aside>
+  <div class="right">
+    <div id="map"></div>
+    <div class="bottom">
+      <div class="timebar"><button class="play" id="play">▶</button><input type="range" id="t" min="0" max="0" value="0"><div class="when" id="when"></div></div>
+      <div class="chartwrap"><canvas id="chart"></canvas></div>
+    </div>
+  </div>
+</main>
+<script>
+const NAMES={sozopol:"Sozopol",nesebar:"Nesebar",burgas:"Burgas"};
+const CAVEAT={burgas:"Maps: temporal model v3 (rock class + Baltic murky-water training data) + 7 m depth cap; Burgas is mapped by a model that never saw Burgas (honest). Lakes and ports excluded.",
+  sozopol:"Maps: temporal model v3 (rock class + Baltic training data) + 7 m depth cap; Sozopol is mapped by a model that never saw Sozopol (honest).",
+  nesebar:"Maps: temporal model v3 (rock class + Baltic training data) + 7 m depth cap; Nesebar is mapped by a model that never saw Nesebar (honest)."};
+let D,area="sozopol",mode="time",idx=0,map,ov={},objLayer,chart,timer=null;
+const $=id=>document.getElementById(id);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+fetch("data.json").then(r=>r.json()).then(d=>{D=d;init()});
+function init(){
+  map=L.map("map",{zoomSnap:.25,attributionControl:true});
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:18,attribution:"Esri World Imagery"}).addTo(map);
+  const at=$("areaTabs");
+  Object.keys(D.areas).forEach(a=>{const b=document.createElement("button");b.textContent=NAMES[a]||a;b.dataset.area=a;b.onclick=()=>setArea(a);at.appendChild(b)});
+  document.querySelectorAll("#modeTabs button").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+  ["lImg","lPred","lObj","lMead","lReg","lRock"].forEach(id=>$(id).onchange=render);
+  $("op").oninput=render; $("t").oninput=e=>{idx=+e.target.value;render()};
+  $("play").onclick=()=>{if(timer){clearInterval(timer);timer=null;$("play").textContent="▶"}else{$("play").textContent="❚❚";timer=setInterval(()=>{const W=A().windows;idx=(idx+1)%W.length;$("t").value=idx;render()},900)}};
+  setArea(area);
+}
+const A=()=>D.areas[area];
+function setArea(a){area=a;const W=A().windows;
+  // start at the first window after the synthetic change for the test, else the latest
+  idx=W.length-1;$("t").max=W.length-1;$("t").value=idx;
+  document.querySelectorAll("#areaTabs button").forEach(b=>b.classList.toggle("on",b.dataset.area===a));
+  document.querySelector('#modeTabs button[data-mode="test"]').disabled=!A().synthetic;
+  if(mode==="test"&&!A().synthetic)mode="time";
+  map.fitBounds(A().bounds);setMode(mode)}
+function setMode(m){mode=m;document.querySelectorAll("#modeTabs button").forEach(b=>b.classList.toggle("on",b.dataset.mode===m));
+  $("regRow").style.display=m==="test"?"":"none";
+  $("predName").textContent=m==="static"?"Seagrass (best static map, 2017-2020)":m==="test"?"Seagrass (temporal model, with synthetic change)":"Seagrass (temporal model)";
+  $("predSw").style.background=m==="static"?"#ff5ac8":"#28dc5a";
+  $("t").disabled=$("play").disabled=m==="static";
+  buildChart();render()}
+function setOverlay(name,url,show,opacity){
+  if(ov[name]){map.removeLayer(ov[name]);delete ov[name]}
+  if(show&&url){ov[name]=L.imageOverlay(url,A().bounds,{opacity:opacity??1,interactive:false}).addTo(map)}}
+function fmt(k){return new Date(+k.slice(0,4),+k.slice(4,6)-1,1).toLocaleDateString("en-GB",{month:"short",year:"numeric"})}
+function render(){
+  const a=A(),w=a.windows[idx],k=w.key,op=$("op").value/100;
+  setOverlay("img",mode==="static"?`${area}/static.jpg`:`${area}/win_${k}.jpg`,$("lImg").checked);
+  setOverlay("pred",mode==="static"?`${area}/best.png`:mode==="test"?`${area}/syn_${k}.png`:`${area}/tp_${k}.png`,$("lPred").checked,op);
+  setOverlay("mead",`${area}/meadows.png`,$("lMead").checked);
+  const hasRock=w.rock_ha!==undefined; $("rockRow").style.display=hasRock&&mode!=="static"?"":"none";
+  setOverlay("rock",`${area}/rock_${k}.png`,hasRock&&mode!=="static"&&$("lRock").checked,op);
+  setOverlay("reg",`${area}/regions.png`,mode==="test"&&$("lReg").checked);
+  if(objLayer){map.removeLayer(objLayer);objLayer=null}
+  if($("lObj").checked&&mode!=="static"){
+    const fs=a.objects.filter(f=>f.properties.window_end===k);
+    objLayer=L.geoJSON({type:"FeatureCollection",features:fs},{style:f=>({color:f.properties.status.startsWith("mapped")?"#ffffff":"#7dd3fc",weight:1.4,fill:false,dashArray:f.properties.status.startsWith("mapped")?null:"3 3"}),
+      onEachFeature:(f,l)=>l.bindTooltip(`<b>${f.properties.track_id}</b><br>${f.properties.area_ha} ha (core ${f.properties.core_ha} ha)<br>mean probability ${f.properties.mean_prob}<br>${f.properties.status}`,{sticky:true})}).addTo(map)}
+  $("when").textContent=mode==="static"?"All clear dates 2017-2020":`12 months to ${fmt(k)} · ${w.n_dates} clear dates · ${w.seagrass_ha} ha predicted`;
+  const nobj=a.objects.filter(f=>f.properties.window_end===k);
+  const s=[["Predicted seagrass",mode==="static"?"(static)":`${w.seagrass_ha} ha`],["Mapped meadows (survey)",`${a.mapped_ha} ha`],["Meadow objects",mode==="static"?"–":nobj.length],
+    ...(w.rock_ha!==undefined&&mode!=="static"?[["Rock (model)",`${w.rock_ha} ha`]]:[]),["of which candidates",mode==="static"?"–":nobj.filter(f=>!f.properties.status.startsWith("mapped")).length]];
+  if(mode==="test"&&w.syn_erased!==undefined){s.push(["Erased meadow called seagrass",pct(w.syn_erased)],["Half-erased meadow",pct(w.syn_half_erased)],["Added patch",pct(w.syn_added)],["Untouched meadows",pct(w.syn_control)])}
+  $("stats").innerHTML=s.map(([x,y])=>`<span>${x}</span><span>${y}</span>`).join("");
+  $("explain").innerHTML=mode==="test"?`<div class="card"><b>Change test.</b> From <b>July 2019</b> one meadow was <span style="color:#ff3c3c">erased</span> (pixels replaced by real sand from the same day), half of another <span style="color:#ff8c00">erased</span>, and a sand patch turned into <span style="color:#3ca0ff">seagrass</span>. White = untouched meadows. Slide past mid-2019 and watch the red one disappear.</div>`:
+    mode==="time"?`<div class="card"><b>Over time.</b> Press ▶. Real meadows stay put while haze and clouds change; the map only changes where the seabed does. Dashed blue = candidate meadows outside the survey (unverified).</div>`:
+    `<div class="card"><b>Best static map.</b> Union of three models on all 2017-2020 imagery (F1 0.78 / 0.77 / 0.61). Accurate on the surveyed meadows but over-paints a strip along the shore.</div>`;
+  $("caveat").textContent=CAVEAT[area]||"";
+  if(chart){chart.options.plugins.annotationIdx=idx;chart.update("none")}
+}
+const pct=v=>v===undefined?"–":Math.round(v*100)+"%";
+const cursor={id:"cursor",afterDatasetsDraw(c){if(mode==="static")return;const x=c.scales.x.getPixelForValue(idx),y=c.chartArea;const g=c.ctx;g.save();g.strokeStyle=css("--muted");g.setLineDash([4,4]);g.beginPath();g.moveTo(x,y.top);g.lineTo(x,y.bottom);g.stroke();
+  if(mode==="test"){const i0=A().windows.findIndex(w=>w.key>"20190701");if(i0>0){const x0=c.scales.x.getPixelForValue(i0-1);g.strokeStyle="#ff3c3c";g.setLineDash([]);g.beginPath();g.moveTo(x0,y.top);g.lineTo(x0,y.bottom);g.stroke();g.fillStyle="#ff3c3c";g.fillText("change painted",x0+4,y.top+10)}}g.restore()}};
+function buildChart(){
+  const a=A(),labels=a.windows.map(w=>fmt(w.key));let ds;
+  const pal=["#0f7a5a","#2563eb","#d97706","#9333ea","#dc2626","#0891b2","#65a30d","#db2777"];
+  if(mode==="test"&&a.synthetic){
+    ds=[["syn_erased","Erased meadow","#ff3c3c"],["syn_half_erased","Half-erased meadow","#ff8c00"],["syn_added","Added patch","#3ca0ff"],["syn_control","Untouched meadows","#9aa5b1"]]
+      .map(([k,l,c])=>({label:l,data:a.windows.map(w=>w[k]*100),borderColor:c,backgroundColor:c,tension:.25,pointRadius:2}));
+  }else{
+    ds=[{label:"Total predicted seagrass (ha)",data:a.windows.map(w=>w.seagrass_ha),borderColor:css("--ink"),backgroundColor:css("--ink"),borderDash:[5,4],tension:.25,pointRadius:2,yAxisID:"y2"}];
+    Object.entries(a.tracks).forEach(([t,v],i)=>ds.push({label:t.replace(area+"_","meadow #"),data:a.windows.map(w=>v[w.key]??null),borderColor:pal[i%8],backgroundColor:pal[i%8],tension:.25,pointRadius:2,spanGaps:false}));
+  }
+  if(chart)chart.destroy();
+  chart=new Chart($("chart"),{type:"line",data:{labels,datasets:ds},plugins:[cursor],options:{maintainAspectRatio:false,animation:false,
+    plugins:{legend:{position:"right",labels:{color:css("--ink"),boxWidth:10,font:{size:11}}},tooltip:{mode:"index",intersect:false}},
+    scales:{x:{ticks:{color:css("--muted"),maxRotation:0,autoSkip:true,maxTicksLimit:12},grid:{color:css("--line")}},
+      y:{title:{display:true,text:mode==="test"?"% called seagrass":"meadow area (ha)",color:css("--muted")},ticks:{color:css("--muted")},grid:{color:css("--line")},min:0,max:mode==="test"?100:undefined},
+      ...(mode==="test"?{}:{y2:{position:"left",display:false,min:0}})},
+    onClick:(e,els)=>{const p=chart.scales.x.getValueForPixel(e.x);if(p>=0){idx=Math.round(p);$("t").value=idx;render()}}}});
+}
+</script>
+</body>
+</html>
